@@ -6,6 +6,7 @@ import { WatchQueryOptions } from 'apollo-angular'
 
 import { QueryProcessingConfig, EmptyObject } from '../models'
 import {
+  DatatableGraphQLErrorHandler,
   DatatableGraphQLQueryRef,
   DatatableGraphQLVariables,
 } from './datatable-graphql-query-ref'
@@ -28,6 +29,16 @@ export interface DatatableGraphqlServiceConfig {
    * Polling interval time in milliseconds.
    */
   pollingIntervalTime?: number
+
+  /**
+   * App-wide error handler for GraphQL errors returned by datatable queries.
+   *
+   * Only called when nothing is subscribed to the query ref's `error$`; a
+   * component that subscribes to `error$` takes over handling for that query.
+   *
+   * To use injected services, provide the config with `useFactory`.
+   */
+  errorHandler?: DatatableGraphQLErrorHandler
 }
 
 export const DATATABLE_GRAPHQL_SERVICE_CONFIG =
@@ -84,6 +95,10 @@ export class DatatableGraphqlService {
 
     const queryRef = this._apollo.watchQuery<TData, TVariables>(_options)
 
-    return new DatatableGraphQLQueryRef(queryRef)
+    return new DatatableGraphQLQueryRef(
+      queryRef,
+      undefined,
+      this._config.errorHandler,
+    )
   }
 }
