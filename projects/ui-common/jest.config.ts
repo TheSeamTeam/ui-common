@@ -32,6 +32,8 @@ const esmPackages = [
   'parchment',
   'polylabel',
   'tinyqueue',
+  'polylabel',
+  'tinyqueue',
 ]
 
 export default {
