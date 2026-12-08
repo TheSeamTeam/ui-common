@@ -1,7 +1,12 @@
 import { Component, ViewChild } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { By } from '@angular/platform-browser'
 import { provideNoopAnimations } from '@angular/platform-browser/animations'
-import { SelectionType } from '@marklb/ngx-datatable'
+import {
+  DatatableComponent as NgxDatatableComponent,
+  SelectionType,
+  TableColumn,
+} from '@marklb/ngx-datatable'
 
 import { TheSeamDatatableModule } from '../datatable.module'
 import {
@@ -17,6 +22,8 @@ import {
 } from '../models/datatable-config'
 import { TheSeamDatatablePreferences } from '../models/preferences'
 import { provideMockPrefsApiService } from '../testing/fixtures/mock-prefs-api'
+import { ColumnsAlterationsManagerService } from '../services/columns-alterations-manager.service'
+import { SortColumnsAlteration } from '../models/columns-alterations/sort.columns-alteration'
 
 @Component({
   template: `
@@ -364,5 +371,323 @@ describe('DatatableComponent user header height', () => {
     const saved = JSON.parse(update.mock.calls.at(-1)[1])
     expect(saved.display).toEqual({ headerHeight: 'auto' })
     expect(saved.alterations).toEqual(expect.any(Array))
+  })
+})
+
+@Component({
+  template: `
+    <div style="width:800px;height:400px;">
+      <seam-datatable
+        class="w-100 h-100"
+        preferencesKey="test-key"
+        [columns]="columns"
+        [rows]="rows"
+        [freezeFirstDataColumn]="freezeFirstDataColumn"
+      >
+      </seam-datatable>
+    </div>
+  `,
+  standalone: false,
+})
+class ColumnAlterationsTestHostComponent {
+  @ViewChild(DatatableComponent) datatable!: DatatableComponent
+
+  columns: TheSeamDatatableColumn[] = [
+    { prop: 'name', name: 'Name', width: 100 },
+    { prop: 'age', name: 'Age', width: 120 },
+    { prop: 'color', name: 'Color', width: 140 },
+  ]
+  rows: any[] = SIMPLE_ROWS
+  freezeFirstDataColumn = false
+}
+
+describe('DatatableComponent column alterations', () => {
+  // The preferences load uses a native `await`, which fakeAsync cannot flush.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 100))
+
+  async function createComponent(
+    overrides?: Partial<ColumnAlterationsTestHostComponent>,
+  ) {
+    const update = jest.fn()
+    TestBed.configureTestingModule({
+      imports: [TheSeamDatatableModule],
+      declarations: [ColumnAlterationsTestHostComponent],
+      providers: [
+        provideNoopAnimations(),
+        ...provideMockPrefsApiService({}, {}, { update }),
+      ],
+      teardown: { destroyAfterEach: false },
+    })
+    const fixture = TestBed.createComponent(ColumnAlterationsTestHostComponent)
+    if (overrides) {
+      Object.assign(fixture.componentInstance, overrides)
+    }
+    fixture.detectChanges()
+    await settle()
+    fixture.detectChanges()
+
+    const datatable = fixture.componentInstance.datatable
+    const alterationsManager = fixture.debugElement
+      .query(By.directive(DatatableComponent))
+      .injector.get(ColumnsAlterationsManagerService)
+
+    const ngx = () => datatable.ngxDatatable as NgxDatatableComponent
+    const internalColumn = (prop: string) =>
+      ngx()._internalColumns.find((c) => c.prop === prop) as TableColumn
+
+    /**
+     * Emits through the ngx-datatable header the way its resize directive
+     * does: `resizing` on each mousemove, then `resize` once on mouseup. jsdom
+     * has no layout, so a real drag would always end at the column's minimum
+     * width.
+     */
+    const resize = async (prop: string, width: number) => {
+      ngx().headerComponent.onColumnResizing(width, internalColumn(prop))
+      ngx().headerComponent.onColumnResized(width, internalColumn(prop))
+      fixture.detectChanges()
+      await settle()
+      fixture.detectChanges()
+    }
+
+    const reorder = async (prop: string, newIndex: number) => {
+      const column = internalColumn(prop)
+      const prevValue = ngx()._internalColumns.indexOf(column)
+      ngx().onColumnReorder({ column, newValue: newIndex, prevValue })
+      fixture.detectChanges()
+      await settle()
+      fixture.detectChanges()
+    }
+
+    const lastSavedAlterations = (): any[] => {
+      const call = update.mock.calls.at(-1)
+      return call ? JSON.parse(call[1]).alterations : []
+    }
+
+    const savedWidth = (prop: string) =>
+      lastSavedAlterations().find(
+        (a) => a.type === 'width' && a.state.columnProp === prop,
+      )?.state.width
+
+    const displayedColumns = (): TheSeamDatatableColumn[] =>
+      ngx().columns as TheSeamDatatableColumn[]
+
+    /**
+     * jsdom has no layout, so ngx-datatable measures its width as 0 and skips
+     * distributing column widths. This gives it a width and recalculates.
+     */
+    const layout = (width: number) => {
+      const el: HTMLElement = fixture.debugElement.query(
+        By.directive(NgxDatatableComponent),
+      ).nativeElement
+      el.getBoundingClientRect = () =>
+        ({
+          width,
+          height: 400,
+          top: 0,
+          left: 0,
+          right: width,
+          bottom: 400,
+        }) as DOMRect
+      ngx().recalculate()
+      fixture.detectChanges()
+    }
+
+    const renderedWidths = () =>
+      Object.fromEntries(
+        ngx()._internalColumns.map((c) => [c.prop, Math.round(c.width ?? 0)]),
+      )
+
+    return {
+      fixture,
+      datatable,
+      alterationsManager,
+      update,
+      resize,
+      reorder,
+      savedWidth,
+      lastSavedAlterations,
+      displayedColumns,
+      layout,
+      renderedWidths,
+    }
+  }
+
+  describe('layout', () => {
+    // With `columnMode` force, ngx-datatable stretches the columns to fill
+    // the table. Once it has, the user resizing a column must not make it
+    // recalculate the other columns from their defined widths.
+    it('should keep the other columns widths when a resize overflows the table', async () => {
+      const { resize, layout, renderedWidths } = await createComponent()
+      layout(800)
+      const before = renderedWidths()
+      expect(before['age']).toBeGreaterThan(120)
+
+      await resize('name', 1000)
+
+      const after = renderedWidths()
+      expect(after['name']).toBe(1000)
+      expect(after['age']).toBe(before['age'])
+      expect(after['color']).toBe(before['color'])
+    })
+
+    it('should keep the other columns widths when another alteration changes', async () => {
+      const { fixture, resize, layout, renderedWidths, alterationsManager } =
+        await createComponent()
+      layout(800)
+      await resize('name', 1000)
+      const before = renderedWidths()
+
+      alterationsManager.add([
+        new SortColumnsAlteration(
+          { sorts: [{ prop: 'age', dir: 'asc' }] },
+          true,
+        ),
+      ])
+      fixture.detectChanges()
+      await settle()
+
+      expect(renderedWidths()).toEqual(before)
+    })
+
+    it('should lay the columns out from their defined widths after a reset', async () => {
+      const { fixture, resize, layout, renderedWidths, alterationsManager } =
+        await createComponent()
+      layout(800)
+      const initial = renderedWidths()
+      await resize('name', 1000)
+
+      alterationsManager.clear()
+      fixture.detectChanges()
+      await settle()
+
+      expect(renderedWidths()).toEqual(initial)
+    })
+  })
+
+  describe('resize', () => {
+    it('should save the width of the first resize', async () => {
+      const { resize, savedWidth } = await createComponent()
+
+      await resize('age', 200)
+
+      expect(savedWidth('age')).toBe(200)
+    })
+
+    it('should save the width of every later resize of the same column', async () => {
+      const { resize, savedWidth } = await createComponent()
+
+      await resize('age', 200)
+      await resize('age', 250)
+      await resize('age', 180)
+
+      expect(savedWidth('age')).toBe(180)
+    })
+
+    it('should save once per resize', async () => {
+      const { resize, update } = await createComponent()
+      update.mockClear()
+
+      await resize('age', 200)
+
+      expect(update).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('double-click on a resize handle', () => {
+    const dblClickHandle = (fixture: any, name: string) => {
+      const cell = Array.from<HTMLElement>(
+        fixture.nativeElement.querySelectorAll('.datatable-header-cell'),
+      ).find(
+        (c) =>
+          c.querySelector('strong.draggable')?.textContent?.trim() === name,
+      )
+      const handle = cell?.querySelector('.resize-handle')
+      expect(handle).toBeTruthy()
+      handle!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      fixture.detectChanges()
+    }
+
+    it('should remove the saved width', async () => {
+      const { fixture, resize, savedWidth } = await createComponent()
+      await resize('age', 200)
+
+      dblClickHandle(fixture, 'Age')
+      await settle()
+
+      expect(savedWidth('age')).toBeUndefined()
+    })
+
+    it('should remove the saved width when freezeFirstDataColumn is on', async () => {
+      const { fixture, resize, savedWidth } = await createComponent({
+        freezeFirstDataColumn: true,
+      })
+      await resize('age', 200)
+
+      dblClickHandle(fixture, 'Age')
+      await settle()
+
+      expect(savedWidth('age')).toBeUndefined()
+    })
+
+    it('should restore the column width', async () => {
+      const { fixture, resize, displayedColumns } = await createComponent()
+      await resize('age', 200)
+      expect(displayedColumns().find((c) => c.prop === 'age')?.width).toBe(200)
+
+      dblClickHandle(fixture, 'Age')
+      await settle()
+      fixture.detectChanges()
+
+      expect(displayedColumns().find((c) => c.prop === 'age')?.width).toBe(120)
+    })
+  })
+
+  describe('reset', () => {
+    it('should restore resized column widths', async () => {
+      const { fixture, resize, alterationsManager, displayedColumns } =
+        await createComponent()
+      await resize('age', 200)
+
+      alterationsManager.clear()
+      fixture.detectChanges()
+      await settle()
+
+      expect(displayedColumns().find((c) => c.prop === 'age')?.width).toBe(120)
+    })
+
+    it('should restore the column order', async () => {
+      const { fixture, reorder, alterationsManager, displayedColumns } =
+        await createComponent()
+      await reorder('color', 0)
+      expect(displayedColumns().map((c) => c.prop)).toEqual([
+        'color',
+        'name',
+        'age',
+      ])
+
+      alterationsManager.clear()
+      fixture.detectChanges()
+      await settle()
+
+      expect(displayedColumns().map((c) => c.prop)).toEqual([
+        'name',
+        'age',
+        'color',
+      ])
+    })
+
+    it('should not save the reset widths', async () => {
+      const { fixture, resize, alterationsManager, lastSavedAlterations } =
+        await createComponent()
+      await resize('age', 200)
+
+      alterationsManager.clear()
+      fixture.detectChanges()
+      await settle()
+
+      expect(lastSavedAlterations().filter((a) => a.type === 'width')).toEqual(
+        [],
+      )
+    })
   })
 })

@@ -25,7 +25,7 @@
 }
 <div
   class="datatable-column-header-separator"
-  [attr.data-column-id]="column().$$id"
+  [attr.data-column-prop]="_columnProp()"
 ></div>
 <ng-template #filterMenu let-popover="popover">
   <seam-datatable-column-filter-menu

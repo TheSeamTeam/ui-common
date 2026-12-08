@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.1](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.4.0...ui-common-v2.4.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **datatable:** bump @marklb/ngx-datatable to v21.0.0-alpha.4 to fix pager buttons ([84462a1](https://github.com/TheSeamTeam/ui-common/commit/84462a146830a45a56707dd4ee430ddc33e0df63))
+
 ## [2.4.0](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.3.0...ui-common-v2.4.0) (2026-11-20)
 
 
