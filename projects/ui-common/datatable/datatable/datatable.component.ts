@@ -111,6 +111,7 @@ import { DatatablePreferencesService } from '../services/datatable-preferences.s
 import { THESEAM_DATATABLE_ACCESSOR } from '../tokens/datatable-accessor'
 import { freezeFirstDataColumn } from '../utils/freeze-first-data-column'
 import { removeUnusedDiffs } from '../utils/remove-unused-diffs'
+import { restoreRemovedColumnWidths } from '../utils/restore-removed-column-widths'
 import { translateTemplateColumns } from '../utils/translate-templates'
 import { ColumnsAlterationsManagerService } from '../services/columns-alterations-manager.service'
 import { ColumnsAlteration } from '../models/columns-alteration'
@@ -256,8 +257,6 @@ export class DatatableComponent<TRow = any>
   private readonly _dataSourceSubject = new BehaviorSubject<
     DataSource<any> | any[] | undefined
   >(undefined)
-
-  private _resizing: { [prop: string]: boolean } = {}
 
   public readonly filterStates: Observable<DataFilterState[]>
 
@@ -811,22 +810,19 @@ export class DatatableComponent<TRow = any>
       ).parentElement?.classList.contains('resizeable')
       if (isResizeable) {
         event.stopPropagation()
-        const id = (event.target as HTMLElement).parentElement
+        const prop = (event.target as HTMLElement).parentElement
           ?.querySelector('.datatable-column-header-separator')
-          ?.getAttribute('data-column-id')
-        this._columnsManager.columns$.pipe(take(1)).subscribe((columns) => {
-          const column = columns.find((c) => c.$$id === id)
-          if (column) {
-            const columnProp = getColumnProp(column)
-            if (columnProp) {
-              const alteration = new WidthColumnsAlteration(
-                { columnProp, canAutoResize: true },
-                false,
-              )
-              this._columnsAlterationsManager.add([alteration])
-            }
-          }
-        })
+          ?.getAttribute('data-column-prop')
+        if (notNullOrUndefined(prop)) {
+          // Removing the width alteration lets the column go back to the
+          // width it was defined with.
+          const widthAlterations = this._columnsAlterationsManager
+            .get()
+            .filter(
+              (a) => a.type === 'width' && String(a.state.columnProp) === prop,
+            )
+          this._columnsAlterationsManager.remove(widthAlterations)
+        }
       }
     }
   }
@@ -869,15 +865,32 @@ export class DatatableComponent<TRow = any>
       )
       .subscribe()
 
-    const applyPrefs = (cols: TheSeamDatatableColumn[]) =>
-      this._columnsAlterationsManager.changes.pipe(
+    // Alterations change the column objects and array in place, and so does
+    // ngx-datatable: its `columns` input copies only the array, so the widths
+    // it calculates are written onto these objects. Later recalculations
+    // depend on those widths, so a column the user did not resize keeps its
+    // size, and the columns are reused for every change.
+    //
+    // A removed alteration has nothing to undo it, so the columns as they
+    // were defined are kept to go back to:
+    // - A reset starts from fresh copies of them, laid out like a first load.
+    // - A removed width alteration puts back only that column's width.
+    const applyPrefs = (cols: TheSeamDatatableColumn[]) => {
+      const definedCols = cols.map((c) => ({ ...c }))
+      let currentCols = cols
+      return this._columnsAlterationsManager.changes.pipe(
         startWith(undefined),
-        map(() => {
-          // console.log('%cApplying columns alterations', 'color: blue', cols)
-          this._columnsAlterationsManager.apply(cols, this)
-          return cols
+        map((event) => {
+          if (event?.cleared) {
+            currentCols = definedCols.map((c) => ({ ...c }))
+          } else if (event) {
+            restoreRemovedColumnWidths(currentCols, definedCols, event)
+          }
+          this._columnsAlterationsManager.apply(currentCols, this)
+          return currentCols
         }),
       )
+    }
 
     this._preferencesKey
       .pipe(
@@ -1134,31 +1147,19 @@ export class DatatableComponent<TRow = any>
       return
     }
 
+    // ngx-datatable emits `resize` once, when the drag ends. The widths during
+    // the drag go to its `resizing` output, which is not bound here.
     const columnProp = getColumnProp(event.column)
     if (columnProp) {
-      let addAlteration = false
-
-      if (!this._resizing[columnProp]) {
-        this._resizing[columnProp] = true
-        addAlteration = true
-      }
-
-      if (event.isDone) {
-        this._resizing[columnProp] = false
-        addAlteration = true
-      }
-
-      if (addAlteration) {
-        const alteration = new WidthColumnsAlteration(
-          {
-            columnProp,
-            width: event.column.width,
-            canAutoResize: false,
-          },
-          true,
-        )
-        this._columnsAlterationsManager.add([alteration])
-      }
+      const alteration = new WidthColumnsAlteration(
+        {
+          columnProp,
+          width: event.newValue,
+          canAutoResize: false,
+        },
+        true,
+      )
+      this._columnsAlterationsManager.add([alteration])
     }
   }
 

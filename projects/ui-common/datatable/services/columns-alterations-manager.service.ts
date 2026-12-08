@@ -8,7 +8,6 @@ import { TheSeamDatatableColumn } from '../models/table-column'
 import { TheSeamDatatableAccessor } from '../models/datatable-accessor'
 import { HideColumnColumnsAlteration } from '../models/columns-alterations/hide-column.columns-alteration'
 import { SortColumnsAlteration } from '../models/columns-alterations/sort.columns-alteration'
-import { WidthColumnsAlteration } from '../models/columns-alterations/width.columns-alteration'
 import { SortItem } from '../models/sort-item'
 
 export interface ColumnsAlterationsChangedRecord {
@@ -18,6 +17,8 @@ export interface ColumnsAlterationsChangedRecord {
 
 export interface ColumnsAlterationsChangedEvent {
   changes: ColumnsAlterationsChangedRecord[]
+  /** The event is from `clear()`, which resets the columns. */
+  cleared?: boolean
 }
 
 @Injectable()
@@ -134,19 +135,24 @@ export class ColumnsAlterationsManagerService {
   public clear(options?: {
     emitEvent?: boolean
   }): ColumnsAlterationsChangedRecord[] {
+    // Each change is made without emitting, so the whole reset is one event.
+    const silent = { emitEvent: false }
     const changes: ColumnsAlterationsChangedRecord[] = []
-    for (const colAlt of this._alterations) {
+    for (const colAlt of this.get()) {
       switch (colAlt.type) {
         case 'hide-column': {
           const alteration = new HideColumnColumnsAlteration(
             { columnProp: colAlt.state.columnProp, hidden: false },
             false,
           )
-          changes.push(...this.add([alteration]))
+          changes.push(...this.add([alteration], silent))
           break
         }
-        case 'order': {
-          changes.push(...this.remove([colAlt]))
+        // The datatable applies alterations to fresh copies of its columns,
+        // so removing these returns the columns to how they were defined.
+        case 'order':
+        case 'width': {
+          changes.push(...this.remove([colAlt], silent))
           break
         }
         case 'sort': {
@@ -154,15 +160,7 @@ export class ColumnsAlterationsManagerService {
             { sorts: [...this._defaultSorts] },
             false,
           )
-          changes.push(...this.add([alteration]))
-          break
-        }
-        case 'width': {
-          const alteration = new WidthColumnsAlteration(
-            { columnProp: colAlt.state.columnProp, canAutoResize: true },
-            false,
-          )
-          changes.push(...this.add([alteration]))
+          changes.push(...this.add([alteration], silent))
           break
         }
       }
@@ -172,7 +170,7 @@ export class ColumnsAlterationsManagerService {
       return changes
     }
 
-    this._emitChanges(changes)
+    this._emitChanges(changes, { cleared: true })
 
     return changes
   }
@@ -186,13 +184,17 @@ export class ColumnsAlterationsManagerService {
     this.remove(nonPersistent, { emitEvent: false })
   }
 
-  private _emitChanges(changes: ColumnsAlterationsChangedRecord[]): void {
+  private _emitChanges(
+    changes: ColumnsAlterationsChangedRecord[],
+    options?: { cleared?: boolean },
+  ): void {
     if (changes.length === 0) {
       return
     }
 
     const event: ColumnsAlterationsChangedEvent = {
       changes,
+      ...(options?.cleared ? { cleared: true } : {}),
     }
 
     this._changesSubject.next(event)

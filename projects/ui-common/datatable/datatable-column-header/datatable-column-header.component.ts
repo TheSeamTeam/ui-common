@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core'
+import { Component, computed, input } from '@angular/core'
 import { CommonModule } from '@angular/common'
 
 import { TheSeamButtonsModule } from '@theseam/ui-common/buttons'
@@ -8,6 +8,7 @@ import { TheSeamPopoverModule } from '@theseam/ui-common/popover'
 import { TheSeamDatatableColumn } from '../models/table-column'
 import { TheSeamDatatableColumnFilterUpdateMethod } from '../models/datatable-config'
 import { DatatableColumnFilterMenuComponent } from '../datatable-column-filter-menu/datatable-column-filter-menu.component'
+import { getColumnProp } from '../utils/get-column-prop'
 
 @Component({
   selector: 'seam-datatable-column-header',
@@ -37,4 +38,14 @@ export class DatatableColumnHeaderComponent {
     TheSeamDatatableColumnFilterUpdateMethod | undefined | null
   >()
   columnFilterUpdateDebounce = input<number | undefined | null>()
+
+  /**
+   * The column's prop, so the datatable can tell which column a resize handle
+   * belongs to. ngx-datatable adds the handle beside this component, so the
+   * datatable can only reach the column through the DOM.
+   */
+  readonly _columnProp = computed(() => {
+    const prop = getColumnProp(this.column())
+    return prop === undefined ? null : String(prop)
+  })
 }
