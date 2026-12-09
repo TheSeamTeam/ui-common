@@ -42,6 +42,7 @@ import { TheSeamDatatableColumn } from '../models/table-column'
 import { createActionMenuColumn } from '../utils/create-action-menu-column'
 import { createCheckboxColumn } from '../utils/create-checkbox-column'
 import { getColumnProp } from '../utils/get-column-prop'
+import { columnId } from '../utils/column-id'
 import { setColumnDefaults } from '../utils/set-column-defaults'
 import { translateTemplateColumns } from '../utils/translate-templates'
 import { DatatableColumnChangesService } from './datatable-column-changes.service'
@@ -81,6 +82,9 @@ export class ColumnsManagerService {
     KeyValueDiffer<any, any>
   >()
   private _colPropsDiffer?: KeyValueDiffer<any, any>
+
+  /** The last merge's columns, by prop. */
+  private _previousColumns = new Map<TableColumnProp, TheSeamDatatableColumn>()
 
   private _internalColumnsGetter?: InternalColumnsGetter
 
@@ -287,9 +291,12 @@ export class ColumnsManagerService {
         ...inpCol,
         // TODO: Rethink this, because I don't know if this is correct.
         ...((tplCol as any) || {}),
-        // Store filter directly on column object
-        $$filter: existingFilter || this._createColumnFilter(inpCol),
       }
+      // Store filter directly on column object
+      ;(_col as any).$$filter =
+        existingFilter ||
+        this._getPreviousFilter(prop, _col) ||
+        this._createColumnFilter(inpCol)
 
       if (this._shouldAddTreeToggleColumn(_col)) {
         _col.treeToggleTemplate = this._treeToggleTpl
@@ -321,12 +328,50 @@ export class ColumnsManagerService {
       }
     }
 
+    // ngx-datatable tracks columns by `$$id`, and a new `$$id` destroys and
+    // rebuilds the column's header cell and every body cell. Every merge
+    // builds new column objects, and `setColumnDefaults` gives a random
+    // `$$id` to any column without one, so it is set here from the prop to
+    // keep it the same across merges.
+    for (const col of cols) {
+      col.$$id = columnId(col)
+    }
+
     // Make sure the default for any missing props are set.
     // TODO: Determine if this should be done earlier, because I don't like
     // how this is done after dif checks.
     setColumnDefaults(cols)
 
+    this._previousColumns = new Map(cols.map((c) => [getColumnProp(c)!, c]))
+
     return cols
+  }
+
+  /**
+   * The previous merge's filter for the column, if its filter would be built
+   * the same way.
+   *
+   * A new filter object makes the merged column differ from the last one, so
+   * the columns are emitted again even though nothing changed. Each emission
+   * gives ngx-datatable new column objects, which loses the widths it
+   * calculated.
+   */
+  private _getPreviousFilter(
+    prop: TableColumnProp,
+    column: TheSeamDatatableColumn,
+  ): ColumnsDataFilter | undefined {
+    const previous = this._previousColumns.get(prop)
+    const filter = (previous as any)?.$$filter as ColumnsDataFilter | undefined
+    if (!previous || !filter) {
+      return undefined
+    }
+
+    const sameDefinition =
+      previous.filterable === column.filterable &&
+      previous.filterOptions === column.filterOptions &&
+      previous.cellType === column.cellType
+
+    return sameDefinition ? filter : undefined
   }
 
   private _getInternalColumns(): TableColumn[] | undefined {

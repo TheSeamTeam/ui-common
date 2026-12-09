@@ -23,6 +23,7 @@ import {
 import { TheSeamDatatablePreferences } from '../models/preferences'
 import { provideMockPrefsApiService } from '../testing/fixtures/mock-prefs-api'
 import { ColumnsAlterationsManagerService } from '../services/columns-alterations-manager.service'
+import { ColumnsManagerService } from '../services/columns-manager.service'
 import { SortColumnsAlteration } from '../models/columns-alterations/sort.columns-alteration'
 
 @Component({
@@ -549,6 +550,35 @@ describe('DatatableComponent column alterations', () => {
       expect(renderedWidths()).toEqual(before)
     })
 
+    it('should keep the other columns widths when the columns are merged again', async () => {
+      // Filterable, because each column's filter is also part of what the
+      // merge compares.
+      const { fixture, resize, layout, renderedWidths } = await createComponent(
+        {
+          columns: [
+            { prop: 'name', name: 'Name', width: 100, filterable: true },
+            { prop: 'age', name: 'Age', width: 120, filterable: true },
+            { prop: 'color', name: 'Color', width: 140, filterable: true },
+          ],
+        },
+      )
+      layout(800)
+      await resize('name', 1000)
+      const before = renderedWidths()
+
+      // What the datatable's content query does each time it fires, such as
+      // when rows render views from a template declared in its content.
+      fixture.debugElement
+        .query(By.directive(DatatableComponent))
+        .injector.get(ColumnsManagerService)
+        .setTemplateColumns([])
+      fixture.detectChanges()
+      await settle()
+      fixture.detectChanges()
+
+      expect(renderedWidths()).toEqual(before)
+    })
+
     it('should lay the columns out from their defined widths after a reset', async () => {
       const { fixture, resize, layout, renderedWidths, alterationsManager } =
         await createComponent()
@@ -688,6 +718,113 @@ describe('DatatableComponent column alterations', () => {
       expect(lastSavedAlterations().filter((a) => a.type === 'width')).toEqual(
         [],
       )
+    })
+  })
+})
+
+@Component({
+  template: `
+    <div style="width:800px;height:400px;">
+      <seam-datatable
+        class="w-100 h-100"
+        [columns]="columns"
+        [rows]="rows"
+        [freezeFirstDataColumn]="freezeFirstDataColumn"
+      >
+        <ng-template seamDatatableRowActionItem let-row>
+          <seam-datatable-action-menu *ngIf="showMenu">
+            <seam-datatable-action-menu-item
+              label="One"
+            ></seam-datatable-action-menu-item>
+          </seam-datatable-action-menu>
+        </ng-template>
+      </seam-datatable>
+    </div>
+  `,
+  standalone: false,
+})
+class ColumnIdentityTestHostComponent {
+  @ViewChild(DatatableComponent) datatable!: DatatableComponent
+
+  columns: TheSeamDatatableColumn[] = SIMPLE_COLUMNS
+  rows: any[] = []
+  freezeFirstDataColumn = false
+  showMenu = true
+}
+
+describe('DatatableComponent column identity', () => {
+  // `whenStable()` never resolves for this table, so wait on a timer.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TheSeamDatatableModule],
+      declarations: [ColumnIdentityTestHostComponent],
+      providers: [provideNoopAnimations()],
+      teardown: { destroyAfterEach: false },
+    }).compileComponents()
+  })
+
+  async function createComponent(freezeFirstDataColumn: boolean) {
+    const fixture = TestBed.createComponent(ColumnIdentityTestHostComponent)
+    const host = fixture.componentInstance
+    host.freezeFirstDataColumn = freezeFirstDataColumn
+    fixture.detectChanges()
+    await settle()
+
+    // Rows arrive after the first render, like an app loading its data.
+    host.rows = SIMPLE_ROWS
+    fixture.detectChanges()
+    await settle()
+    fixture.detectChanges()
+
+    const ngx = () => host.datatable.ngxDatatable as NgxDatatableComponent
+    const headerCells = (): HTMLElement[] =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll('.datatable-header-cell'),
+      )
+    const columnIds = () =>
+      (ngx().columns as TheSeamDatatableColumn[]).map((c) => c.$$id)
+
+    return { fixture, host, headerCells, columnIds }
+  }
+
+  describe.each([
+    ['unpinned', false],
+    ['pinned', true],
+  ])('%s', (_label, freezeFirstDataColumn) => {
+    // ngx-datatable tracks columns by `$$id`. A new `$$id` destroys and
+    // rebuilds the column's header cell and every body cell, which also
+    // loses in-progress interactions such as a drag or an open row menu.
+    it('should not rebuild the header cells on later change detection', async () => {
+      const { fixture, headerCells } = await createComponent(
+        freezeFirstDataColumn,
+      )
+      const before = headerCells()
+      expect(before.length).toBeGreaterThan(0)
+
+      for (let i = 0; i < 5; i++) {
+        fixture.detectChanges()
+        await settle()
+      }
+
+      const after = headerCells()
+      expect(after.length).toBe(before.length)
+      after.forEach((cell, i) => expect(cell).toBe(before[i]))
+    })
+
+    it('should keep each column $$id when the columns are emitted again', async () => {
+      const { fixture, host, columnIds } = await createComponent(
+        freezeFirstDataColumn,
+      )
+      const before = columnIds()
+
+      host.columns = host.columns.map((c) => ({ ...c }))
+      fixture.detectChanges()
+      await settle()
+      fixture.detectChanges()
+
+      expect(columnIds()).toEqual(before)
     })
   })
 })
