@@ -23,12 +23,6 @@ export function freezeFirstDataColumn(
     const pinned = isLeadingUtility(c) || c === first
     return {
       ...c,
-      // ngx-datatable does not reconnect drag handlers when the same column
-      // moves between pin groups. A group-specific ID forces a clean rebuild.
-      $$id: JSON.stringify([
-        c.prop,
-        pinned ? 'left' : c.frozenRight ? 'right' : 'center',
-      ]),
       frozenLeft: pinned || (!c.name && !!c.frozenLeft),
       frozenRight: pinned ? false : c.frozenRight,
       draggable: isLeadingUtility(c) ? false : c.draggable,

@@ -27,6 +27,17 @@ function createSortAlteration(
   return new SortColumnsAlteration({ sorts }, persistent)
 }
 
+function createWidthAlteration(
+  prop: string,
+  width?: number,
+  persistent = true,
+): WidthColumnsAlteration {
+  return new WidthColumnsAlteration(
+    { columnProp: prop, width, canAutoResize: width === undefined },
+    persistent,
+  )
+}
+
 describe('ColumnsAlterationsManagerService', () => {
   let service: ColumnsAlterationsManagerService
 
@@ -219,6 +230,49 @@ describe('ColumnsAlterationsManagerService', () => {
       service.changes.subscribe(spy)
       service.clear({ emitEvent: false })
       expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should not emit when emitEvent is false and there are alterations', () => {
+      service.add(
+        [
+          createHideAlteration('name', true),
+          createWidthAlteration('age', 200),
+          createSortAlteration([{ prop: 'age', dir: 'desc' }]),
+        ],
+        { emitEvent: false },
+      )
+      const spy = jest.fn()
+      service.changes.subscribe(spy)
+
+      service.clear({ emitEvent: false })
+
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should emit once with every change', () => {
+      const hide = createHideAlteration('name', true)
+      const width = createWidthAlteration('age', 200)
+      service.add([hide, width], { emitEvent: false })
+      const events: ColumnsAlterationsChangedEvent[] = []
+      service.changes.subscribe((e) => events.push(e))
+
+      service.clear()
+
+      expect(events.length).toBe(1)
+      expect(events[0].changes).toEqual(
+        expect.arrayContaining([
+          { type: 'removed', alteration: hide },
+          { type: 'removed', alteration: width },
+        ]),
+      )
+    })
+
+    it('should remove width alterations', () => {
+      service.add([createWidthAlteration('age', 200)], { emitEvent: false })
+
+      service.clear({ emitEvent: false })
+
+      expect(service.get().filter((a) => a.type === 'width')).toEqual([])
     })
 
     it('should emit when emitEvent is not specified', async () => {

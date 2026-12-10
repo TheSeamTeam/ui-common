@@ -409,3 +409,100 @@ class MockDatatable {
     return columns
   }
 }
+
+describe('ColumnsManagerService repeated merges', () => {
+  let service: ColumnsManagerService
+
+  // Set up like DatatableComponent, which does not set an internal columns
+  // getter.
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        ColumnsManagerService,
+        ColumnsFiltersService,
+        DatatableColumnChangesService,
+      ],
+      teardown: { destroyAfterEach: false },
+    })
+    service = TestBed.inject(ColumnsManagerService)
+  })
+
+  const last = <T>(items: T[]): T => items[items.length - 1]
+
+  const columns = (): TheSeamDatatableColumn[] => [
+    { prop: 'name', name: 'Name' },
+    { prop: 'age', name: 'Age', filterable: true },
+  ]
+
+  it('should give each column a $$id from its prop', async () => {
+    service.setInputColumns(columns())
+
+    const cols = await firstValueFrom(service.columns$)
+
+    expect(cols.map((c) => c.$$id)).toEqual(['col:name', 'col:age'])
+  })
+
+  it('should give the checkbox and action menu columns a $$id from their prop', async () => {
+    service.setSelectionType(SelectionType.checkbox)
+    service.setActionMenuCellTpl({} as any)
+    service.setRowActionItem({} as any)
+    service.setInputColumns(columns())
+
+    const cols = await firstValueFrom(service.columns$)
+
+    expect(cols.map((c) => c.$$id)).toEqual([
+      `col:${CHECKBOX_COLUMN_PROP}`,
+      'col:name',
+      'col:age',
+      `col:${ACTION_MENU_COLUMN_PROP}`,
+    ])
+  })
+
+  it('should not emit when the columns are merged again unchanged', fakeAsync(() => {
+    service.setInputColumns(columns())
+    const spy = jest.fn()
+    service.columns$.subscribe(spy)
+    expect(spy).toHaveBeenCalledTimes(1)
+
+    // What the datatable's content query does each time it fires.
+    service.setTemplateColumns([])
+    service.setTemplateColumns([])
+
+    expect(spy).toHaveBeenCalledTimes(1)
+  }))
+
+  it('should keep the filter when the columns are merged again', fakeAsync(() => {
+    const emitted: TheSeamDatatableColumn[][] = []
+    service.columns$.subscribe((c) => emitted.push(c))
+    const inputs = columns()
+    service.setInputColumns(inputs)
+    const filter = (last(emitted)[1] as any).$$filter
+    expect(filter).toBeTruthy()
+
+    // A new array of the same column objects, so the merge runs again.
+    service.setInputColumns([...inputs, { prop: 'color', name: 'Color' }])
+
+    expect((last(emitted)[1] as any).$$filter).toBe(filter)
+  }))
+
+  it('should create a new filter when the filter options change', fakeAsync(() => {
+    const emitted: TheSeamDatatableColumn[][] = []
+    service.columns$.subscribe((c) => emitted.push(c))
+    service.setInputColumns(columns())
+    const filter = (last(emitted)[1] as any).$$filter
+
+    service.setInputColumns([
+      { prop: 'name', name: 'Name' },
+      {
+        prop: 'age',
+        name: 'Age',
+        filterable: true,
+        filterOptions: { filterType: 'search-numeric' },
+      },
+    ])
+
+    const newFilter = (last(emitted)[1] as any).$$filter
+    expect(newFilter).toBeTruthy()
+    expect(newFilter).not.toBe(filter)
+  }))
+})
