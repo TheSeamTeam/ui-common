@@ -21,6 +21,12 @@ describe('sortItems', () => {
       expect(result).toEqual(ITEMS)
     })
 
+    it('should treat a single non-array clause as a one-item list', () => {
+      // GraphQL list input coercion lets a query send `order: { id: ASC }`.
+      const result = sortItems(ITEMS, { id: 'ASC' })
+      expect(result.map((i) => i.id)).toEqual([1, 2, 3, 4, 5])
+    })
+
     it('should not mutate the input array', () => {
       const copy = [...ITEMS]
       sortItems(ITEMS, [{ id: 'ASC' }])
