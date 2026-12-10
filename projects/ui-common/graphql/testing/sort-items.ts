@@ -16,16 +16,23 @@ export type SortClause = Record<string, 'ASC' | 'DESC'>
  * Handles strings (locale-aware), numbers/dates, booleans, and null/undefined
  * values (nulls sort last for both ASC and DESC).
  *
+ * `order` may also be a single clause instead of an array, because GraphQL list
+ * input coercion lets a query send `order: { name: ASC }`.
+ *
  * @example
  * sortItems(records, [{ name: 'ASC' }, { id: 'DESC' }])
  */
-export function sortItems<T>(items: T[], order: SortClause[]): T[] {
-  if (!order || order.length === 0) {
+export function sortItems<T>(
+  items: T[],
+  order: SortClause | SortClause[] | null | undefined,
+): T[] {
+  const clauses = order == null ? [] : Array.isArray(order) ? order : [order]
+  if (clauses.length === 0) {
     return items
   }
 
   return [...items].sort((a, b) => {
-    for (const clause of order) {
+    for (const clause of clauses) {
       const entries = Object.entries(clause)
       if (entries.length === 0) {
         continue

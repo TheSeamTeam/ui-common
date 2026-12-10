@@ -20,8 +20,8 @@ export function filteredResults<T>(items: T[], args: any): FilteredResults<T> {
     _items = filterWhere(_items, where)
   }
 
-  const order: SortClause[] = args?.order
-  if (order !== undefined) {
+  const order: SortClause | SortClause[] | null | undefined = args?.order
+  if (order != null) {
     _items = sortItems(_items, order)
   }
 
