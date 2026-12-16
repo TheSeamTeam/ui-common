@@ -1,5 +1,12 @@
 import { isDevMode } from '@angular/core'
-import { defaultIfEmpty, map, Observable, ReplaySubject, take } from 'rxjs'
+import {
+  defaultIfEmpty,
+  defer,
+  map,
+  Observable,
+  ReplaySubject,
+  take,
+} from 'rxjs'
 
 import { ITheSeamDashboardWidgetsPreferencesAccessor } from '../dashboard-widgets/dashboard-widgets-preferences-accessor'
 import {
@@ -91,8 +98,9 @@ export class GridPreferencesStore {
     }
 
     this._status = 'loading'
-    this._accessor
-      .get(this._key)
+    const accessor = this._accessor
+    // `defer` also catches errors that aren't emitted, but thrown.
+    defer(() => accessor.get(this._key))
       .pipe(
         take(1),
         defaultIfEmpty(''),
@@ -136,10 +144,9 @@ export class GridPreferencesStore {
     }
 
     this._isSaving = true
-    this._accessor!.update(
-      this._key,
-      JSON.stringify({ ...emptyGridPreferences(), layouts }),
-    )
+    const accessor = this._accessor!
+    const value = JSON.stringify({ ...emptyGridPreferences(), layouts })
+    defer(() => accessor.update(this._key, value))
       .pipe(take(1), defaultIfEmpty(''))
       .subscribe({
         next: () => {

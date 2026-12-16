@@ -1,8 +1,12 @@
 @import '../styles/utilities';
+// Hides the text that is only announced to screen readers.
+@import '@angular/cdk/a11y-prebuilt';
 
 seam-dashboard-grid {
   display: block;
   position: relative;
+  // Auto margins stop it from stretching in a flex column.
+  width: 100%;
   max-width: $seam-dashboard-width;
   margin: 0 auto;
 }
@@ -41,6 +45,11 @@ seam-dashboard-grid {
   position: absolute;
   top: 0;
   left: 0;
+}
+
+.seam-dashboard-grid-item {
+  // Leaves room for the focus outline when it is scrolled into view.
+  scroll-margin: 10px;
 }
 
 .seam-dashboard-grid-item:focus-visible {

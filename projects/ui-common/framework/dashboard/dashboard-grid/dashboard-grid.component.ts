@@ -27,6 +27,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
+import { defer } from 'rxjs'
 
 import { faLock, faUnlock } from '@fortawesome/free-solid-svg-icons'
 
@@ -308,40 +309,57 @@ export class TheSeamDashboardGridComponent {
     return gesture?.type === 'move' && item ? this._boxFor(item) : null
   })
 
-  /** True once there is enough information to show everything in its place. */
-  private readonly _isMeasured = computed(
+  private readonly _measuredCount = computed(
     () =>
-      this._isLoaded() &&
-      this._width() > 0 &&
-      this._renderedWidgets().every(({ widget }) =>
+      this._renderedWidgets().filter(({ widget }) =>
         this._heights().has(widget.widgetId),
-      ),
+      ).length,
   )
-  /** Stays true, so that adding a widget later doesn't hide the others. */
-  readonly _isReady = linkedSignal<boolean, boolean>({
-    source: this._isMeasured,
-    computation: (isMeasured, previous) => isMeasured || !!previous?.value,
+  /**
+   * True once there is enough information to show everything in its place.
+   *
+   * Adding a widget later doesn't hide the others, but loading the layouts of
+   * another dashboard does.
+   */
+  readonly _isReady = linkedSignal<
+    { isLoaded: boolean; isMeasured: boolean },
+    boolean
+  >({
+    source: () => ({
+      isLoaded: this._isLoaded(),
+      isMeasured:
+        this._width() > 0 &&
+        this._measuredCount() === this._renderedWidgets().length,
+    }),
+    computation: ({ isLoaded, isMeasured }, previous) =>
+      isLoaded && (isMeasured || !!previous?.value),
   })
 
   /** Whether widgets are still moving to where a change put them. */
   readonly _isSettling = signal(false)
   private _settleTimer?: ReturnType<typeof setTimeout>
+  /** A widget to scroll to once it has settled. */
+  private _elementToReveal?: HTMLElement
 
   constructor() {
     effect((onCleanup) => {
       const store = this._store()
       this._isLoaded.set(false)
-      const subscription = store.load().subscribe(({ layouts }) => {
-        this._savedLayouts.set(layouts)
-        this._isLoaded.set(true)
-      })
+      this._savedLayouts.set({})
+      // The accessor may read signals, which shouldn't cause another load.
+      const subscription = untracked(() =>
+        store.load().subscribe(({ layouts }) => {
+          this._savedLayouts.set(layouts)
+          this._isLoaded.set(true)
+        }),
+      )
       onCleanup(() => subscription.unsubscribe())
     })
 
     effect(() => {
       for (const { component } of this._validWidgets()) {
         if (typeof component === 'string') {
-          this._loadComponent(component)
+          untracked(() => this._loadComponent(component))
         }
       }
     })
@@ -351,6 +369,7 @@ export class TheSeamDashboardGridComponent {
     effect(() => {
       this._range()
       this._validWidgets()
+      this._measuredCount()
       if (this._isReady()) {
         untracked(() => this._updateDomOrder())
       }
@@ -411,7 +430,12 @@ export class TheSeamDashboardGridComponent {
     widgetId: string,
     type: GridGesture['type'],
   ): void {
-    if (!this.editing() || event.button !== 0 || this._gesture()) {
+    if (
+      !this.editing() ||
+      !this._isReady() ||
+      event.button !== 0 ||
+      this._gesture()
+    ) {
       return
     }
     event.preventDefault()
@@ -446,20 +470,23 @@ export class TheSeamDashboardGridComponent {
     const scroller = findScroller(container)
     const { signal: abortSignal } = this._gestureListeners!
 
+    let lastScrollTop = scroller.scrollTop
+
     const onFrame = () => {
       if (abortSignal.aborted) {
         return
       }
       const pointer = this._gesturePointer
       if (pointer) {
-        const before = scroller.scrollTop
         const { top, bottom } = container.getBoundingClientRect()
         scrollNearEdge(
           scroller,
           { top: top - this.gap(), bottom: bottom + this.gap() },
           pointer.clientY,
         )
-        if (scroller.scrollTop !== before) {
+        // Also true if the user scrolled, such as with the mouse wheel.
+        if (scroller.scrollTop !== lastScrollTop) {
+          lastScrollTop = scroller.scrollTop
           this._updateGesture(pointer.clientX, pointer.clientY)
           // Otherwise the widget is drawn away from the pointer for a frame.
           this._cdr.detectChanges()
@@ -488,9 +515,14 @@ export class TheSeamDashboardGridComponent {
       )
 
     this._ngZone.runOutsideAngular(() => {
-      onPointer('pointermove', ({ clientX, clientY }) =>
-        this._updateGesture(clientX, clientY),
-      )
+      onPointer('pointermove', ({ clientX, clientY, pointerType, buttons }) => {
+        if (pointerType === 'mouse' && buttons === 0) {
+          // It was released where we weren't told, such as over an iframe.
+          this._endGesture(true)
+        } else {
+          this._updateGesture(clientX, clientY)
+        }
+      })
       onPointer('pointerup', () => this._endGesture(true))
       onPointer('pointercancel', () => this._endGesture(false))
       window.addEventListener(
@@ -551,7 +583,12 @@ export class TheSeamDashboardGridComponent {
     this._gesture.set(null)
 
     this._ngZone.run(() => {
-      if (commit && !this._looksSame(gesture.startItems, gesture.items)) {
+      if (
+        commit &&
+        // Otherwise it was for a layout that isn't shown anymore.
+        gesture.startItems === this._items() &&
+        !this._looksSame(gesture.startItems, gesture.items)
+      ) {
         this._commit(gesture.items)
       } else {
         this._settle()
@@ -582,6 +619,7 @@ export class TheSeamDashboardGridComponent {
   _onKeydown(event: KeyboardEvent, widgetId: string): void {
     if (
       !this.editing() ||
+      !this._isReady() ||
       this._gesture() ||
       // Keys pressed in the widget's content belong to the content.
       event.target !== event.currentTarget ||
@@ -608,6 +646,7 @@ export class TheSeamDashboardGridComponent {
     }
 
     this._commit(changed)
+    this._elementToReveal = event.currentTarget as HTMLElement
     const { col, span } = changed.find((i) => i.widgetId === widgetId)!
     const order = this._visualOrder()
     this._liveAnnouncer.announce(
@@ -730,8 +769,15 @@ export class TheSeamDashboardGridComponent {
     clearTimeout(this._settleTimer)
     this._settleTimer = setTimeout(() => {
       this._isSettling.set(false)
-      // Moving an element in the DOM would have stopped its transition.
       this._updateDomOrder()
+
+      const element = this._elementToReveal
+      this._elementToReveal = undefined
+      if (element) {
+        afterNextRender(() => element.scrollIntoView({ block: 'nearest' }), {
+          injector: this._injector,
+        })
+      }
     }, SETTLE_TIME)
   }
 
@@ -747,6 +793,11 @@ export class TheSeamDashboardGridComponent {
   }
 
   private _updateDomOrder(): void {
+    if (this._gesture() || this._isSettling()) {
+      // Moving an element in the DOM stops its transition. This is called again
+      // once everything has settled.
+      return
+    }
     // Elements lose focus when they are moved.
     const focused = document.activeElement
     this._domOrder.set(this._visualOrder())
@@ -789,6 +840,11 @@ export class TheSeamDashboardGridComponent {
   }
 
   private _observeSizes(): void {
+    // Not available in jsdom, which apps use for tests.
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+
     const observer = new ResizeObserver((entries) => {
       const ruler = this._rulerRef().nativeElement
       if (ruler.offsetWidth === 0) {
@@ -845,8 +901,8 @@ export class TheSeamDashboardGridComponent {
       return
     }
     this._requestedComponents.add(id)
-    this._componentLoader
-      .getComponentFactory<unknown>(id)
+    // `defer` also catches errors that aren't emitted, but thrown.
+    defer(() => this._componentLoader.getComponentFactory<unknown>(id))
       .pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe({
         next: ({ componentType }) =>

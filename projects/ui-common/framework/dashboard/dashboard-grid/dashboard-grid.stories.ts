@@ -5,14 +5,15 @@ import {
   StoryObj,
 } from '@storybook/angular'
 
-import { Component, Provider, Type } from '@angular/core'
+import { Component, Provider, signal, Type } from '@angular/core'
 import { provideAnimations } from '@angular/platform-browser/animations'
 import { Observable, of, throwError, timer } from 'rxjs'
-import { switchMap } from 'rxjs/operators'
+import { map, switchMap } from 'rxjs/operators'
 import { expect, fireEvent, fn, waitFor } from 'storybook/test'
 
 import { faChartLine, faWrench } from '@fortawesome/free-solid-svg-icons'
 
+import { TheSeamDynamicComponentLoader } from '@theseam/ui-common/dynamic-component-loader'
 import { TheSeamOverlayScrollbarDirective } from '@theseam/ui-common/scrollbar'
 import { TheSeamWidgetModule } from '@theseam/ui-common/widget'
 
@@ -486,6 +487,56 @@ export const InvalidWidgets: Story = {
     expect(grid.ids()).toEqual(['a', 'd'])
     expect(grid.item('a')).toHaveTextContent('Widget A')
     expect(grid.item('d')).toHaveTextContent('Widget D')
+  },
+}
+
+/** It fills the width of a flex column, like other block elements do. */
+export const InFlexColumn: Story = {
+  args: { widgets: [widgetA, widgetB, widgetC] },
+  render: (args) => ({
+    props: args,
+    template: `
+      <div class="d-flex flex-column" style="width: 1410px">
+        <seam-dashboard-grid [widgets]="widgets"></seam-dashboard-grid>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    expect(grid.box('a').width).toBeCloseTo(430, 1)
+  },
+}
+
+/** Widgets that load later still end up in the right order for Tab. */
+export const LazyWidgets: Story = {
+  args: {
+    widgets: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((id) => ({
+      widgetId: id,
+      component: `story-${id}`,
+    })),
+  },
+  decorators: [
+    applicationConfig({
+      providers: [
+        {
+          provide: TheSeamDynamicComponentLoader,
+          useValue: {
+            getComponentFactory: (id: string) =>
+              timer(200).pipe(
+                map(() => ({ componentType: exampleWidget(id, 100) })),
+              ),
+          },
+        },
+      ],
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await waitFor(() => expect(grid.ids()).toHaveLength(6))
+    await waitFor(() =>
+      expect(grid.ids()).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6']),
+    )
   },
 }
 
@@ -964,6 +1015,124 @@ export const SavingChanges: Story = {
   },
 }
 
+/** Pressing on a widget right after a drop, while others are still moving. */
+export const MovingAgainRightAway: Story = {
+  args: editable,
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    grid.dragTo('d', 4, 0).release()
+    const order = grid.ids()
+
+    const pointer = grid.press(grid.header('a'))
+    pointer.move(5, 5)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    // Reordering elements would interrupt the drag's animations.
+    expect(grid.ids()).toEqual(order)
+
+    pointer.release()
+    await grid.settled()
+    expect(grid.ids()).toEqual(['a', 'd', 'c', 'b'])
+  },
+}
+
+/** The grid isn't told when the mouse is released over an iframe. */
+export const MissedRelease: Story = {
+  args: editable,
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    grid.dragTo('d', 4, 0)
+    await waitFor(() => expect(grid.outline()).not.toBeNull())
+
+    fireEvent.pointerMove(document.body, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      buttons: 0,
+      clientX: 5,
+      clientY: 5,
+    })
+    await grid.settled()
+    expect(grid.outline()).toBeNull()
+    expect(grid.place('d')).toBe('4+4')
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
+  },
+}
+
+/** How many times `SignalAccessor` loaded its layout. */
+let loads = 0
+
+/** An accessor that reads signals doesn't make the grid load again. */
+export const SignalAccessor: Story = {
+  args: { ...editable, preferencesKey: 'story' },
+  decorators: [
+    applicationConfig({
+      providers: [
+        provideAccessor(() => {
+          const cache = signal('')
+          const accessor = new StoryAccessor()
+          accessor.get = () => {
+            loads++
+            return of(cache())
+          }
+          accessor.update = (_, value) => {
+            cache.set(value)
+            return of(value)
+          }
+          return accessor
+        }),
+      ],
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const before = loads
+    grid.dragTo('d', 4, 0).release()
+    await grid.settled()
+    expect(grid.place('d')).toBe('4+4')
+    expect(loads).toBe(before)
+  },
+}
+
+/** Changing to another dashboard doesn't show or save the previous layout. */
+export const ChangingKey: Story = {
+  args: { ...editable, preferencesKey: 'one' },
+  decorators: [
+    applicationConfig({
+      providers: [provideAccessor(() => new StoryAccessor(500))],
+    }),
+  ],
+  render: (args) => ({
+    props: args,
+    template: `
+      <button type="button" (click)="preferencesKey = 'two'">Change key</button>
+      <div [style.width.px]="width">
+        <seam-dashboard-grid
+          [widgets]="widgets"
+          [editing]="editing"
+          [preferencesKey]="preferencesKey"
+          (layoutChange)="onLayoutChange($event)"
+        ></seam-dashboard-grid>
+      </div>
+    `,
+  }),
+  play: async ({ canvas, canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    grid.dragTo('d', 4, 0).release()
+    await grid.settled()
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(canvas.getByRole('button', { name: 'Change key' }))
+    await waitFor(() => expect(grid.isVisible()).toBe(false))
+    grid.dragTo('a', 8, 0).release()
+    await grid.ready()
+    expect(['a', 'd'].map(grid.place)).toEqual(['0+4', '0+4'])
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
+  },
+}
+
 //
 // Scrolling
 //
@@ -1073,6 +1242,27 @@ export const ScrollingNative: Story = {
     testScrolling(canvasElement, () => canvas.getByTestId('scroller')),
 }
 
+/** Using the wheel during a drag keeps the widget with the pointer. */
+export const WheelWhileMoving: Story = {
+  ...ScrollingNative,
+  play: async ({ canvas, canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const pointer = grid.press(grid.header('w1'))
+    pointer.move(0, 20)
+    await nextPaint()
+    const before = grid.item('w1').getBoundingClientRect().top
+
+    canvas.getByTestId('scroller').scrollTop = 150
+    await nextPaint()
+    await nextPaint()
+    expect(
+      Math.abs(grid.item('w1').getBoundingClientRect().top - before),
+    ).toBeLessThanOrEqual(1)
+    pointer.release()
+  },
+}
+
 export const ScrollingPage: Story = {
   args: { ...manyWidgets, width: 1200 },
   play: ({ canvasElement }) =>
@@ -1118,6 +1308,11 @@ export const Keyboard: Story = {
     expect(grid.place('d')).toBe('1+4')
     expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
     await announced('Widget D moved to column 2, position 4 of 4')
+    // Only for screen readers.
+    const announcer = document.querySelector<HTMLElement>(
+      '.cdk-live-announcer-element',
+    )!
+    expect(announcer.offsetHeight).toBeLessThanOrEqual(1)
 
     // Above A, but still below B, which is shorter.
     await press('ArrowUp')
@@ -1141,6 +1336,28 @@ export const Keyboard: Story = {
       return top * 10000 + left
     })
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  },
+}
+
+/** A widget moved out of view is scrolled back into view. */
+export const KeyboardScrolling: Story = {
+  ...ScrollingNative,
+  play: async ({ canvas, canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const scroller = canvas.getByTestId('scroller').getBoundingClientRect()
+    const item = grid.item('w0')
+    item.focus()
+    for (let i = 0; i < 6; i++) {
+      fireEvent.keyDown(item, { key: 'ArrowDown' })
+    }
+    await grid.settled()
+    await waitFor(() => {
+      const { top, bottom } = item.getBoundingClientRect()
+      expect(top).toBeGreaterThanOrEqual(scroller.top)
+      expect(bottom).toBeLessThanOrEqual(scroller.bottom)
+    })
+    expect(grid.box('w0').top).toBeGreaterThan(scroller.height)
   },
 }
 

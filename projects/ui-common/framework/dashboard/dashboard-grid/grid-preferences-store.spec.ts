@@ -216,6 +216,29 @@ describe('GridPreferencesStore', () => {
     expect(accessor.updates[1].value.layouts.wide?.items).toEqual(a2)
   })
 
+  it('treats an error thrown by the accessor like a failed load', () => {
+    const get = jest.spyOn(accessor, 'get').mockImplementationOnce(() => {
+      throw new Error('no user')
+    })
+    load()
+    expect(loaded).toEqual({ version: 1, layouts: {} })
+
+    get.mockRestore()
+    store.save('wide', a)
+    accessor.respondToGet(0, '')
+    expect(accessor.updates).toHaveLength(1)
+  })
+
+  it('keeps saving after the accessor throws an error', () => {
+    loadWith('')
+    jest.spyOn(accessor, 'update').mockImplementationOnce(() => {
+      throw new Error('no user')
+    })
+    store.save('wide', a)
+    store.save('wide', a2)
+    expect(accessor.updates[0].value.layouts.wide?.items).toEqual(a2)
+  })
+
   it('treats an accessor that completes without a value as empty', () => {
     load()
     accessor.gets[0].response.complete()
