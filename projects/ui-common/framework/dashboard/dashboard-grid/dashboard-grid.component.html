@@ -1,0 +1,29 @@
+<!-- Reports the width. It is separate from the grid, because it must not change
+     size when the grid's height does. -->
+<div #ruler class="seam-dashboard-grid-ruler"></div>
+
+<div
+  #container
+  class="seam-dashboard-grid"
+  [class.seam-dashboard-grid--ready]="_isReady()"
+  [class.seam-dashboard-grid--animate]="_isSettling()"
+  [attr.data-range]="_range()"
+  [style.margin.px]="gap()"
+  [style.height.px]="_layout().height"
+>
+  @for (w of _rendered(); track w.widgetId) {
+    <div
+      #item
+      class="seam-dashboard-grid-item"
+      [attr.data-widget-id]="w.widgetId"
+      [style.width.px]="w.width"
+      [style.transform]="'translate(' + w.left + 'px, ' + w.top + 'px)'"
+    >
+      <div class="seam-dashboard-grid-content">
+        <ng-container
+          *ngComponentOutlet="w.component; injector: w.injector"
+        ></ng-container>
+      </div>
+    </div>
+  }
+</div>

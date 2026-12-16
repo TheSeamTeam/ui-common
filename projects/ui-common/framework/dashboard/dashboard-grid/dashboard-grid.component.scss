@@ -1,0 +1,42 @@
+@import '../styles/utilities';
+
+seam-dashboard-grid {
+  display: block;
+  position: relative;
+  max-width: $seam-dashboard-width;
+  margin: 0 auto;
+}
+
+.seam-dashboard-grid-ruler {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 0;
+}
+
+.seam-dashboard-grid {
+  position: relative;
+  // Hidden until everything is measured, so widgets don't visibly jump around.
+  visibility: hidden;
+
+  &--ready {
+    visibility: visible;
+  }
+
+  &--animate .seam-dashboard-grid-item {
+    transition:
+      transform 200ms cubic-bezier(0, 0, 0.2, 1),
+      width 200ms cubic-bezier(0, 0, 0.2, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+.seam-dashboard-grid-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
