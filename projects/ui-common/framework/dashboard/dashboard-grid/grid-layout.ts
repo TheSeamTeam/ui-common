@@ -94,16 +94,29 @@ export function layoutGrid(
   return { tops, height }
 }
 
-/** Every order the list could have with `moved` in a different place. */
+/**
+ * Every way to fit `moved` among the other widgets: above all of them, or after
+ * the ones that end above a certain height.
+ *
+ * Splitting by height keeps the others where they are relative to each other.
+ * It also finds every place `moved` could go. Only trying each index in the list
+ * would miss some, depending on the order of widgets that are side by side.
+ */
 function ordersWith(
   items: readonly TheSeamDashboardGridItem[],
   moved: TheSeamDashboardGridItem,
+  m: GridMeasurements,
 ): TheSeamDashboardGridItem[][] {
   const others = items.filter((i) => i.widgetId !== moved.widgetId)
-  return Array.from({ length: others.length + 1 }, (_, index) => [
-    ...others.slice(0, index),
+  const { tops } = layoutGrid(others, m)
+  const bottomOf = ({ widgetId }: TheSeamDashboardGridItem) =>
+    tops.get(widgetId)! + (m.heights.get(widgetId) ?? 0)
+
+  const splits = new Set([-1, ...others.map(bottomOf)])
+  return [...splits].map((split) => [
+    ...others.filter((i) => bottomOf(i) <= split),
     moved,
-    ...others.slice(index),
+    ...others.filter((i) => bottomOf(i) > split),
   ])
 }
 
@@ -126,7 +139,7 @@ export function moveItem(
   let bestDistance = Infinity
   let bestDisturbance = Infinity
 
-  for (const order of ordersWith(items, moved)) {
+  for (const order of ordersWith(items, moved, m)) {
     const { tops } = layoutGrid(order, m)
     const distance = Math.abs(tops.get(moved.widgetId)! - targetTop)
     const disturbance = order
@@ -166,7 +179,7 @@ export function stepItem(
   }
 
   const current = layoutGrid(items, m).tops.get(widgetId)!
-  const candidates = ordersWith(items, item)
+  const candidates = ordersWith(items, item, m)
     .map((order) => layoutGrid(order, m).tops.get(widgetId)!)
     .filter((top) => (direction === 'up' ? top < current : top > current))
   if (candidates.length === 0) {

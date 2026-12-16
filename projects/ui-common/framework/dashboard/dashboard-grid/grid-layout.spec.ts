@@ -107,6 +107,24 @@ describe('moveItem', () => {
     })
   })
 
+  it('lands under any widget, whatever order the list is in', () => {
+    const m = measure({ a: 150, b: 80, d: 50 })
+    const a = at('a', 0, 4)
+    const b = at('b', 4, 4)
+    const d = at('d', 0, 4)
+    for (const items of [
+      [a, b, d],
+      [b, a, d],
+    ]) {
+      // Covers columns of both 'a' and 'b', and goes between them.
+      expect(tops(moveItem(items, at('d', 1, 4), 110, m), m)).toEqual({
+        a: 190,
+        b: 0,
+        d: 110,
+      })
+    }
+  })
+
   it('does not change its input', () => {
     const items = [at('a', 0, 4), at('b', 0, 4)]
     moveItem(items, at('b', 4, 4), 0, measure({ a: 100, b: 100 }))
