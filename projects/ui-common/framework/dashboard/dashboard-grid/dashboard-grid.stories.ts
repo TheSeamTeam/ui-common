@@ -4,7 +4,7 @@ import { Component, Provider, Type } from '@angular/core'
 import { provideAnimations } from '@angular/platform-browser/animations'
 import { Observable, of, throwError, timer } from 'rxjs'
 import { switchMap } from 'rxjs/operators'
-import { expect, fn, waitFor } from 'storybook/test'
+import { expect, fireEvent, fn, waitFor } from 'storybook/test'
 
 import { faChartLine, faWrench } from '@fortawesome/free-solid-svg-icons'
 
@@ -79,6 +79,19 @@ class StoryGridNothingComponent {}
 })
 class StoryGridCssHiddenComponent {}
 
+@Component({
+  selector: 'story-grid-headerless',
+  template: `
+    <seam-widget [hasHeader]="false">
+      <div class="text-center" style="height: 80px">
+        <button type="button">Button</button>
+      </div>
+    </seam-widget>
+  `,
+  imports: [TheSeamWidgetModule],
+})
+class StoryGridHeaderlessComponent {}
+
 const widgetA = { widgetId: 'a', component: exampleWidget('Widget A', 150) }
 const widgetB = { widgetId: 'b', component: exampleWidget('Widget B', 80) }
 const widgetC = { widgetId: 'c', component: exampleWidget('Widget C', 220) }
@@ -127,7 +140,7 @@ interface Args {
   gap: number
   editing: boolean
   preferencesKey?: string
-  layoutChange: (...args: unknown[]) => void
+  onLayoutChange: (...args: unknown[]) => void
 }
 
 /** Finds and measures the parts of a grid. Positions are from its top left. */
@@ -136,9 +149,9 @@ function gridIn(canvasElement: HTMLElement) {
     canvasElement.querySelector<HTMLElement>('.seam-dashboard-grid')!
   const item = (id: string) =>
     canvasElement.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)!
-  const box = (id: string) => {
+  const boxOf = (element: HTMLElement) => {
     const origin = container().getBoundingClientRect()
-    const { left, top, width, height } = item(id).getBoundingClientRect()
+    const { left, top, width, height } = element.getBoundingClientRect()
     return {
       left: left - origin.left,
       top: top - origin.top,
@@ -148,6 +161,7 @@ function gridIn(canvasElement: HTMLElement) {
       height,
     }
   }
+  const box = (id: string) => boxOf(item(id))
   const ids = () =>
     Array.from(
       canvasElement.querySelectorAll<HTMLElement>('[data-widget-id]'),
@@ -157,21 +171,72 @@ function gridIn(canvasElement: HTMLElement) {
     const range = container().dataset['range'] as keyof typeof columns
     return (container().getBoundingClientRect().width + 30) / columns[range]
   }
+  /** An element's column and span, such as `4+8`. */
+  const placeOf = (element: HTMLElement) => {
+    const { left, width } = boxOf(element)
+    const col = Math.round((left / colWidth()) * 100) / 100
+    const span = Math.round(((width + 30) / colWidth()) * 100) / 100
+    return `${col}+${span}`
+  }
+  const header = (id: string) =>
+    item(id).querySelector<HTMLElement>('.widget-header')!
+  const handle = (id: string, side: 'left' | 'right') =>
+    item(id).querySelector<HTMLElement>(`.seam-dashboard-grid-handle--${side}`)!
+  const outline = () =>
+    canvasElement.querySelector<HTMLElement>('.seam-dashboard-grid-outline')
+
+  /** Presses on the middle of an element. Distances are from there. */
+  const press = (element: Element) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    const x = left + width / 2
+    const y = top + height / 2
+    const at = (dx: number, dy: number) => ({
+      clientX: x + dx,
+      clientY: y + dy,
+      pointerId: 1,
+      button: 0,
+    })
+    fireEvent.pointerDown(element, at(0, 0))
+    return {
+      move: (dx: number, dy: number) =>
+        fireEvent.pointerMove(document.body, at(dx, dy)),
+      release: () => fireEvent.pointerUp(document.body, at(0, 0)),
+    }
+  }
 
   return {
     container,
     item,
     box,
     ids,
+    colWidth,
+    header,
+    handle,
+    outline,
+    press,
+    /** Drags a widget by its header so its top left corner is at a position. */
+    dragTo: (id: string, col: number, top: number) => {
+      const start = box(id)
+      const pointer = press(header(id))
+      pointer.move(col * colWidth() - start.left, top - start.top)
+      return pointer
+    },
+    doubleClick: (element: Element) => {
+      press(element).release()
+      press(element).release()
+      fireEvent.dblClick(element)
+    },
+    /** Waits for widgets to stop moving and their elements to be reordered. */
+    settled: async () => {
+      await nextPaint()
+      await waitFor(() =>
+        expect(container()).not.toHaveClass('seam-dashboard-grid--animate'),
+      )
+    },
+    placeOf,
     isVisible: () =>
       !!container() && getComputedStyle(container()).visibility === 'visible',
-    /** An item's column and span, such as `4+8`. */
-    place: (id: string) => {
-      const { left, width } = box(id)
-      const col = Math.round((left / colWidth()) * 100) / 100
-      const span = Math.round(((width + 30) / colWidth()) * 100) / 100
-      return `${col}+${span}`
-    },
+    place: (id: string) => placeOf(item(id)),
     setWidth: (width: number) => {
       canvasElement.querySelector<HTMLElement>(
         '[data-testid="wrapper"]',
@@ -211,7 +276,9 @@ const meta: Meta<Args> = {
   component: TheSeamDashboardGridComponent,
   decorators: [applicationConfig({ providers: [provideAnimations()] })],
   parameters: { layout: 'fullscreen' },
-  args: { width: 1410, gap: 30, editing: false, layoutChange: fn() },
+  // Storybook removes function args that don't have an arg type.
+  argTypes: { onLayoutChange: { action: 'layoutChange' } },
+  args: { width: 1410, gap: 30, editing: false, onLayoutChange: fn() },
   render: (args) => ({
     props: args,
     template: `
@@ -221,7 +288,7 @@ const meta: Meta<Args> = {
           [gap]="gap"
           [preferencesKey]="preferencesKey"
           [(editing)]="editing"
-          (layoutChange)="layoutChange($event)"
+          (layoutChange)="onLayoutChange($event)"
         ></seam-dashboard-grid>
       </div>
     `,
@@ -429,5 +496,364 @@ export const FailedToLoad: Story = {
     const grid = gridIn(canvasElement)
     await grid.ready()
     expect(['a', 'b'].map(grid.place)).toEqual(['0+4', '4+4'])
+  },
+}
+
+//
+// Moving
+//
+
+const editable = {
+  widgets: [widgetA, widgetB, widgetC, widgetD],
+  editing: true,
+}
+
+/** Drag a widget by its header. */
+export const Moving: Story = {
+  args: editable,
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const createdBefore = new Map(created)
+
+    const pointer = grid.dragTo('d', 4, 10)
+    await waitFor(() => {
+      expect(grid.placeOf(grid.outline()!)).toBe('4+4')
+      // The dragged widget follows the pointer instead of the outline.
+      expect(grid.box('d').top).toBeCloseTo(10, 0)
+    })
+    expect(args.onLayoutChange).not.toHaveBeenCalled()
+
+    pointer.release()
+    await grid.settled()
+    expect(grid.outline()).toBeNull()
+    expect(grid.place('d')).toBe('4+4')
+    expect(grid.box('d').top).toBe(0)
+    expect(grid.box('b').top).toBeCloseTo(grid.box('d').bottom + 30, 1)
+    expect(grid.overlaps()).toEqual([])
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
+    expect(args.onLayoutChange).toHaveBeenCalledWith(
+      expect.objectContaining({ range: 'wide' }),
+    )
+    expect(created).toEqual(createdBefore)
+  },
+}
+
+/** A widget can go in any column, not only multiples of its width. */
+export const MovingToAnyColumn: Story = {
+  args: editable,
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    grid.dragTo('d', 2, grid.box('d').top).release()
+    await grid.settled()
+    expect(grid.place('d')).toBe('2+4')
+
+    // It can't go past the edge.
+    grid.dragTo('d', 11, grid.box('d').top).release()
+    await grid.settled()
+    expect(grid.place('d')).toBe('8+4')
+  },
+}
+
+export const CancelMoving: Story = {
+  args: editable,
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const before = grid.ids().map((id) => grid.box(id))
+
+    const pointer = grid.dragTo('d', 4, 0)
+    await waitFor(() => expect(grid.outline()).not.toBeNull())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(grid.outline()).toBeNull())
+    await grid.settled()
+    pointer.release()
+
+    // Putting a widget back where it was isn't a change either.
+    grid.dragTo('d', 0, grid.box('d').top).release()
+    await grid.settled()
+
+    expect(grid.ids().map((id) => grid.box(id))).toEqual(before)
+    expect(args.onLayoutChange).not.toHaveBeenCalled()
+  },
+}
+
+/** Nothing can be dragged until editing is turned on. */
+export const Locked: Story = {
+  args: { ...editable, editing: false },
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    grid.dragTo('d', 4, 0)
+    await nextPaint()
+    expect(grid.outline()).toBeNull()
+    expect(grid.place('d')).toBe('0+4')
+    expect(grid.handle('d', 'right')).toBeNull()
+  },
+}
+
+/** Buttons in a header still work while editing. */
+export const HeaderButtons: Story = {
+  args: editable,
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const button = grid.item('d').querySelector('.widget-header-btn-collapse')!
+    const pointer = grid.press(button)
+    pointer.move(300, 0)
+    await nextPaint()
+    expect(grid.outline()).toBeNull()
+    pointer.release()
+  },
+}
+
+/** A widget without a header can be dragged from anywhere. */
+export const MovingHeaderless: Story = {
+  args: {
+    widgets: [
+      { widgetId: 'h', component: StoryGridHeaderlessComponent },
+      widgetB,
+    ],
+    editing: true,
+  },
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const { left, top, width, height } = grid
+      .item('h')
+      .querySelector('button')!
+      .getBoundingClientRect()
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2)!
+    // The button is covered, so it can't be clicked by accident.
+    expect(hit).toBe(grid.item('h'))
+
+    const pointer = grid.press(hit)
+    pointer.move(6 * grid.colWidth(), 0)
+    pointer.release()
+    await grid.settled()
+    expect(grid.place('h')).toBe('6+4')
+  },
+}
+
+//
+// Resizing
+//
+
+/** Drag either side of a widget. The opposite side stays where it is. */
+export const Resizing: Story = {
+  args: editable,
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+
+    const pointer = grid.press(grid.handle('c', 'left'))
+    pointer.move(-4 * grid.colWidth(), 0)
+    await waitFor(() => expect(grid.place('c')).toBe('4+8'))
+    pointer.release()
+    await grid.settled()
+    expect(grid.place('c')).toBe('4+8')
+    expect(grid.box('c').top).toBe(0)
+    expect(grid.box('b').top).toBeCloseTo(grid.box('c').bottom + 30, 1)
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
+
+    const right = grid.press(grid.handle('a', 'right'))
+    right.move(-1 * grid.colWidth(), 0)
+    right.release()
+    await grid.settled()
+    expect(grid.place('a')).toBe('0+3')
+  },
+}
+
+export const ResizeLimits: Story = {
+  args: {
+    widgets: [
+      { ...widgetA, minSpan: 3 },
+      { ...widgetB, resizable: false },
+      widgetC,
+    ],
+    editing: true,
+  },
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    expect(grid.handle('b', 'left')).toBeNull()
+    expect(grid.handle('b', 'right')).toBeNull()
+
+    const resize = async (id: string, side: 'left' | 'right', cols: number) => {
+      const pointer = grid.press(grid.handle(id, side))
+      pointer.move(cols * grid.colWidth(), 0)
+      pointer.release()
+      await grid.settled()
+    }
+    await resize('a', 'right', -4)
+    expect(grid.place('a')).toBe('0+3')
+    await resize('c', 'right', 4)
+    expect(grid.place('c')).toBe('8+4')
+    await resize('c', 'left', 4)
+    expect(grid.place('c')).toBe('10+2')
+    await resize('c', 'left', -20)
+    expect(grid.place('c')).toBe('0+12')
+  },
+}
+
+/** The handle in use stays highlighted wherever the pointer goes. */
+export const ResizeFeedback: Story = {
+  args: editable,
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const active = () =>
+      canvasElement.querySelectorAll('.seam-dashboard-grid-handle--active')
+
+    const pointer = grid.press(grid.handle('d', 'right'))
+    pointer.move(50, 0)
+    await waitFor(() => expect(active()).toHaveLength(1))
+    expect(active()[0]).toBe(grid.handle('d', 'right'))
+    for (const element of [grid.header('b'), grid.item('a'), document.body]) {
+      expect(getComputedStyle(element).cursor).toBe('ew-resize')
+    }
+
+    pointer.release()
+    await waitFor(() => expect(active()).toHaveLength(0))
+    expect(getComputedStyle(document.body).cursor).not.toBe('ew-resize')
+  },
+}
+
+/** Double-click a side to fill the space next to it, or to undo that. */
+export const FillSpace: Story = {
+  args: editable,
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const fill = async () => {
+      grid.doubleClick(grid.handle('d', 'right'))
+      await grid.settled()
+    }
+
+    await fill()
+    expect(grid.place('d')).toBe('0+8')
+    await fill()
+    expect(grid.place('d')).toBe('0+4')
+
+    const pointer = grid.press(grid.handle('d', 'right'))
+    pointer.move(-2 * grid.colWidth(), 0)
+    pointer.release()
+    await grid.settled()
+    expect(grid.place('d')).toBe('0+2')
+
+    await fill()
+    expect(grid.place('d')).toBe('0+8')
+    expect(grid.box('b').top).toBe(0)
+    await fill()
+    expect(grid.place('d')).toBe('0+4')
+  },
+}
+
+//
+// Interruptions
+//
+
+/** A widget's data can finish loading while another is being dragged. */
+export const GrowingWhileMoving: Story = {
+  args: editable,
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const pointer = grid.dragTo('d', 4, 200)
+    await waitFor(() => expect(grid.outline()).not.toBeNull())
+
+    const content = grid
+      .item('b')
+      .querySelector<HTMLElement>('[style*=height]')!
+    const { height } = content.getBoundingClientRect()
+    content.style.height = `${height + 200}px`
+    await waitFor(() =>
+      expect(
+        grid.outline()!.getBoundingClientRect().top -
+          grid.item('b').getBoundingClientRect().bottom,
+      ).toBeCloseTo(30, 0),
+    )
+
+    pointer.release()
+    await grid.settled()
+    expect(grid.place('d')).toBe('4+4')
+    expect(grid.overlaps()).toEqual([])
+  },
+}
+
+/** Changing to another range cancels what the user was doing. */
+export const RangeChangeWhileMoving: Story = {
+  args: editable,
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const pointer = grid.dragTo('d', 4, 0)
+    await waitFor(() => expect(grid.outline()).not.toBeNull())
+
+    grid.setWidth(1000)
+    await waitFor(() => expect(grid.outline()).toBeNull())
+    pointer.move(0, 0)
+    pointer.release()
+    await grid.settled()
+    expect(['a', 'b', 'c', 'd'].map(grid.place)).toEqual([
+      '0+4',
+      '4+4',
+      '0+4',
+      '4+4',
+    ])
+
+    grid.setWidth(1410)
+    await waitFor(() => expect(grid.place('d')).toBe('0+4'))
+    expect(grid.place('c')).toBe('8+4')
+    expect(args.onLayoutChange).not.toHaveBeenCalled()
+  },
+}
+
+/** Changes are saved, and come back when the grid is shown again. */
+export const SavingChanges: Story = {
+  args: editable,
+  decorators: [
+    applicationConfig({
+      providers: [provideAccessor(() => new StoryAccessor())],
+    }),
+  ],
+  render: (args) => ({
+    props: { ...args, shown: true },
+    template: `
+      <button type="button" (click)="shown = !shown">Show or hide</button>
+      <div [style.width.px]="width">
+        @if (shown) {
+          <seam-dashboard-grid
+            #ref
+            [widgets]="widgets"
+            [editing]="editing"
+            preferencesKey="story"
+          ></seam-dashboard-grid>
+          <button type="button" (click)="ref.resetLayout()">Reset layout</button>
+        }
+      </div>
+    `,
+  }),
+  play: async ({ canvas, canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    const click = (name: string) =>
+      fireEvent.click(canvas.getByRole('button', { name }))
+    await grid.ready()
+    grid.dragTo('d', 4, 0).release()
+    await grid.settled()
+
+    click('Show or hide')
+    await waitFor(() => expect(grid.container()).toBeNull())
+    click('Show or hide')
+    await waitFor(() => expect(grid.container()).not.toBeNull())
+    await grid.ready()
+    expect(grid.place('d')).toBe('4+4')
+    expect(grid.box('d').top).toBe(0)
+
+    click('Reset layout')
+    await waitFor(() => expect(grid.place('d')).toBe('0+4'))
+    await grid.settled()
+    expect(grid.box('b').top).toBe(0)
   },
 }

@@ -6,24 +6,55 @@
   #container
   class="seam-dashboard-grid"
   [class.seam-dashboard-grid--ready]="_isReady()"
-  [class.seam-dashboard-grid--animate]="_isSettling()"
+  [class.seam-dashboard-grid--animate]="_gesture() || _isSettling()"
+  [class.seam-dashboard-grid--editing]="editing()"
+  [class.seam-dashboard-grid--moving]="_gesture()?.type === 'move'"
+  [class.seam-dashboard-grid--resizing]="_resizing()"
   [attr.data-range]="_range()"
   [style.margin.px]="gap()"
   [style.height.px]="_layout().height"
 >
+  @if (_outline(); as outline) {
+    <div
+      class="seam-dashboard-grid-outline"
+      [style.width.px]="outline.width"
+      [style.height.px]="outline.height"
+      [style.transform]="
+        'translate(' + outline.left + 'px, ' + outline.top + 'px)'
+      "
+    ></div>
+  }
   @for (w of _rendered(); track w.widgetId) {
     <div
       #item
       class="seam-dashboard-grid-item"
+      [class.seam-dashboard-grid-item--moving]="w.isMoving"
       [attr.data-widget-id]="w.widgetId"
       [style.width.px]="w.width"
       [style.transform]="'translate(' + w.left + 'px, ' + w.top + 'px)'"
+      (pointerdown)="_startMoving($event, w.widgetId)"
     >
       <div class="seam-dashboard-grid-content">
         <ng-container
           *ngComponentOutlet="w.component; injector: w.injector"
         ></ng-container>
       </div>
+      @if (editing() && w.isResizable) {
+        @for (side of _sides; track side) {
+          <div
+            class="seam-dashboard-grid-handle seam-dashboard-grid-handle--{{
+              side
+            }}"
+            [class.seam-dashboard-grid-handle--active]="
+              _resizing()?.widgetId === w.widgetId && _resizing()?.type === side
+            "
+            title="Drag to resize. Double-click to fill the space beside it, or to undo that."
+            aria-hidden="true"
+            (pointerdown)="_startResizing($event, w.widgetId, side)"
+            (dblclick)="_toggleFill(w.widgetId, side)"
+          ></div>
+        }
+      }
     </div>
   }
 </div>

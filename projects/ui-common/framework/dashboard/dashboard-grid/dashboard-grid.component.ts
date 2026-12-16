@@ -15,6 +15,7 @@ import {
   isDevMode,
   linkedSignal,
   model,
+  NgZone,
   output,
   signal,
   Type,
@@ -36,10 +37,17 @@ import {
   TheSeamDashboardGridWidget,
 } from './dashboard-grid.models'
 import {
+  clampSpan,
+  defaultItems,
+  filledSpan,
   GRID_RANGE_COLUMNS,
   GridMeasurements,
   gridRangeForWidth,
+  GridSide,
   layoutGrid,
+  moveItem,
+  resizeItem,
+  toggledSpan,
 } from './grid-layout'
 import {
   resolveItems,
@@ -50,6 +58,29 @@ import { GridPreferencesStore } from './grid-preferences-store'
 
 /** How long to leave transitions on after a change. Longer than they last. */
 const SETTLE_TIME = 250
+
+/** Pressing one of these uses it, instead of starting to drag the widget. */
+const INTERACTIVE_ELEMENTS = 'button, a, input, select, textarea'
+
+/** A move or resize that the user hasn't finished. */
+interface GridGesture {
+  readonly type: 'move' | GridSide
+  readonly widgetId: string
+  readonly pointerId: number
+  /**
+   * The layout when it started. Every step is worked out from this, because
+   * working from the previous step would make widgets flicker.
+   */
+  readonly startItems: TheSeamDashboardGridItem[]
+  /** From the pointer to the corner or side that is being dragged. */
+  readonly offsetX: number
+  readonly offsetY: number
+  /** Where the dragged corner or side is now. */
+  readonly x: number
+  readonly y: number
+  /** The layout if it ended now. */
+  readonly items: TheSeamDashboardGridItem[]
+}
 
 /**
  * A dashboard where widgets can span several columns, and users can move and
@@ -72,6 +103,7 @@ export class TheSeamDashboardGridComponent {
   private readonly _cdr = inject(ChangeDetectorRef)
   private readonly _destroyRef = inject(DestroyRef)
   private readonly _injector = inject(Injector)
+  private readonly _ngZone = inject(NgZone)
   private readonly _componentLoader = inject(TheSeamDynamicComponentLoader)
   private readonly _preferencesAccessor = inject(
     THESEAM_DASHBOARD_WIDGETS_PREFERENCES_ACCESSOR,
@@ -157,15 +189,32 @@ export class TheSeamDashboardGridComponent {
   })
 
   /** The current layout, without any change that is still in progress. */
-  private readonly _items = computed(() =>
-    resolveItems(
-      this._savedLayouts()[this._range()]?.items,
-      this._validWidgets(),
-      this._range(),
-    ),
+  private readonly _items = computed(
+    () =>
+      resolveItems(
+        this._savedLayouts()[this._range()]?.items,
+        this._validWidgets(),
+        this._range(),
+      ),
+    { equal: areSameItems },
   )
+
+  readonly _sides: readonly GridSide[] = ['left', 'right']
+  readonly _gesture = signal<GridGesture | null>(null)
+  readonly _resizing = computed(() => {
+    const gesture = this._gesture()
+    return gesture && gesture.type !== 'move' ? gesture : null
+  })
+  private _gestureListeners?: AbortController
+
+  /** The layout to show, including any change that is still in progress. */
+  private readonly _shownItems = computed(() => {
+    const items = this._items()
+    const gesture = this._gesture()
+    return gesture?.startItems === items ? gesture.items : items
+  })
   readonly _layout = computed(() =>
-    layoutGrid(this._items(), this._measurements()),
+    layoutGrid(this._shownItems(), this._measurements()),
   )
 
   /** Components that had to be loaded, by the id they were requested with. */
@@ -199,21 +248,32 @@ export class TheSeamDashboardGridComponent {
   })
 
   readonly _rendered = computed(() => {
-    const items = new Map(this._items().map((i) => [i.widgetId, i]))
-    const { tops } = this._layout()
-    const colWidth = this._colWidth()
+    const items = new Map(this._shownItems().map((i) => [i.widgetId, i]))
+    const gesture = this._gesture()
     return this._renderedWidgets().map(({ widget, component, injector }) => {
       const { widgetId } = widget
-      const { col, span } = items.get(widgetId)!
+      const isMoving = gesture?.type === 'move' && gesture.widgetId === widgetId
+      const { left, top, width } = this._boxFor(items.get(widgetId)!)
       return {
         widgetId,
         component,
         injector,
-        left: col * colWidth,
-        top: tops.get(widgetId)!,
-        width: Math.max(span * colWidth - this.gap(), 0),
+        isMoving,
+        isResizable: widget.resizable ?? true,
+        left: isMoving ? gesture.x : left,
+        top: isMoving ? gesture.y : top,
+        width,
       }
     })
+  })
+
+  /** Shows where the widget being moved would land. */
+  readonly _outline = computed(() => {
+    const gesture = this._gesture()
+    const item = this._shownItems().find(
+      (i) => i.widgetId === gesture?.widgetId,
+    )
+    return gesture?.type === 'move' && item ? this._boxFor(item) : null
   })
 
   /** True once there is enough information to show everything in its place. */
@@ -264,9 +324,24 @@ export class TheSeamDashboardGridComponent {
       }
     })
 
+    // The layout being changed is gone, such as when the range changes.
+    effect(() => {
+      const items = this._items()
+      const editing = this.editing()
+      untracked(() => {
+        const gesture = this._gesture()
+        if (gesture && (gesture.startItems !== items || !editing)) {
+          this._endGesture(false)
+        }
+      })
+    })
+
     this._observeSizes()
 
-    this._destroyRef.onDestroy(() => clearTimeout(this._settleTimer))
+    this._destroyRef.onDestroy(() => {
+      clearTimeout(this._settleTimer)
+      this._gestureListeners?.abort()
+    })
   }
 
   /** Puts the current range back to its default layout, and saves that. */
@@ -276,6 +351,211 @@ export class TheSeamDashboardGridComponent {
       this._savedLayouts.update(({ [range]: _, ...others }) => others)
       this._store().save(range, null)
       this._settle()
+    }
+  }
+
+  _startMoving(event: PointerEvent, widgetId: string): void {
+    const target = event.target as HTMLElement
+    const element = event.currentTarget as HTMLElement
+    const hasHandle = !!element.querySelector('.cdk-drag-handle')
+    if (
+      target.closest(INTERACTIVE_ELEMENTS) ||
+      (hasHandle && !target.closest('.cdk-drag-handle'))
+    ) {
+      return
+    }
+    this._startGesture(event, widgetId, 'move')
+  }
+
+  _startResizing(event: PointerEvent, widgetId: string, side: GridSide): void {
+    // Otherwise it would also start moving the widget.
+    event.stopPropagation()
+    this._startGesture(event, widgetId, side)
+  }
+
+  private _startGesture(
+    event: PointerEvent,
+    widgetId: string,
+    type: GridGesture['type'],
+  ): void {
+    if (!this.editing() || event.button !== 0 || this._gesture()) {
+      return
+    }
+    event.preventDefault()
+
+    const items = this._items()
+    const { left, top, width } = this._boxFor(
+      items.find((i) => i.widgetId === widgetId)!,
+    )
+    const origin = this._containerRef().nativeElement.getBoundingClientRect()
+    const x = type === 'right' ? left + width : left
+    this._gesture.set({
+      type,
+      widgetId,
+      pointerId: event.pointerId,
+      startItems: items,
+      offsetX: origin.left + x - event.clientX,
+      offsetY: origin.top + top - event.clientY,
+      x,
+      y: top,
+      items,
+    })
+    this._listenToGesture(event.pointerId)
+  }
+
+  private _listenToGesture(pointerId: number): void {
+    const listeners = new AbortController()
+    const { signal: abortSignal } = listeners
+    const onPointer = (
+      type: 'pointermove' | 'pointerup' | 'pointercancel',
+      listener: (event: PointerEvent) => void,
+    ) =>
+      window.addEventListener(
+        type,
+        (event) => {
+          if (event.pointerId === pointerId) {
+            listener(event)
+          }
+        },
+        { signal: abortSignal },
+      )
+
+    this._ngZone.runOutsideAngular(() => {
+      onPointer('pointermove', ({ clientX, clientY }) =>
+        this._updateGesture(clientX, clientY),
+      )
+      onPointer('pointerup', () => this._endGesture(true))
+      onPointer('pointercancel', () => this._endGesture(false))
+      window.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape') {
+            // Don't also close a modal that the grid is in.
+            event.stopPropagation()
+            this._endGesture(false)
+          }
+        },
+        { signal: abortSignal, capture: true },
+      )
+    })
+    this._gestureListeners = listeners
+  }
+
+  private _updateGesture(clientX: number, clientY: number): void {
+    const gesture = this._gesture()
+    if (!gesture) {
+      return
+    }
+    const origin = this._containerRef().nativeElement.getBoundingClientRect()
+    const x = clientX + gesture.offsetX - origin.left
+    const y = clientY + gesture.offsetY - origin.top
+    const item = gesture.startItems.find(
+      (i) => i.widgetId === gesture.widgetId,
+    )!
+
+    let items: TheSeamDashboardGridItem[]
+    if (gesture.type === 'move') {
+      const maxCol = this._cols() - item.span
+      const col = Math.round(x / this._colWidth())
+      items = moveItem(
+        gesture.startItems,
+        { ...item, col: Math.min(Math.max(col, 0), maxCol) },
+        y,
+        this._measurements(),
+      )
+    } else {
+      const side = gesture.type
+      const span =
+        side === 'right'
+          ? Math.round((x + this.gap()) / this._colWidth()) - item.col
+          : item.col + item.span - Math.round(x / this._colWidth())
+      items = this._resizedItems(gesture.startItems, item, side, span)
+    }
+    this._gesture.set({ ...gesture, x, y, items })
+  }
+
+  private _endGesture(commit: boolean): void {
+    const gesture = this._gesture()
+    if (!gesture) {
+      return
+    }
+    this._gestureListeners?.abort()
+    this._gesture.set(null)
+
+    this._ngZone.run(() => {
+      if (commit && !this._looksSame(gesture.startItems, gesture.items)) {
+        this._commit(gesture.items)
+      } else {
+        this._settle()
+      }
+    })
+  }
+
+  /**
+   * Fills the space on one side of a widget. If there isn't any, goes back to
+   * the default width.
+   */
+  _toggleFill(widgetId: string, side: GridSide): void {
+    const items = this._items()
+    const item = items.find((i) => i.widgetId === widgetId)!
+    const defaultItem = defaultItems(this._validWidgets(), this._range()).find(
+      (i) => i.widgetId === widgetId,
+    )!
+    const span = toggledSpan(
+      item.span,
+      filledSpan(items, widgetId, side, this._cols(), this._measurements()),
+      defaultItem.span,
+    )
+    if (span !== item.span) {
+      this._commit(this._resizedItems(items, item, side, span))
+    }
+  }
+
+  /** Keeps the resized widget where it is, and lets others make room for it. */
+  private _resizedItems(
+    items: TheSeamDashboardGridItem[],
+    item: TheSeamDashboardGridItem,
+    side: GridSide,
+    wantedSpan: number,
+  ): TheSeamDashboardGridItem[] {
+    const widget = this._validWidgets().find(
+      (w) => w.widgetId === item.widgetId,
+    )!
+    const maxSpan =
+      side === 'right' ? this._cols() - item.col : item.col + item.span
+    const span = Math.min(clampSpan(widget, wantedSpan, this._range()), maxSpan)
+    const top = layoutGrid(items, this._measurements()).tops.get(item.widgetId)!
+    return moveItem(
+      items,
+      resizeItem(item, side, span),
+      top,
+      this._measurements(),
+    )
+  }
+
+  /** Whether two layouts put every widget in the same place. */
+  private _looksSame(
+    a: readonly TheSeamDashboardGridItem[],
+    b: readonly TheSeamDashboardGridItem[],
+  ): boolean {
+    const aTops = layoutGrid(a, this._measurements()).tops
+    const bTops = layoutGrid(b, this._measurements()).tops
+    return a.every((item) => {
+      const other = b.find((i) => i.widgetId === item.widgetId)
+      return (
+        other?.col === item.col &&
+        other.span === item.span &&
+        aTops.get(item.widgetId) === bTops.get(item.widgetId)
+      )
+    })
+  }
+
+  private _boxFor({ widgetId, col, span }: TheSeamDashboardGridItem) {
+    return {
+      left: col * this._colWidth(),
+      top: this._layout().tops.get(widgetId)!,
+      width: Math.max(span * this._colWidth() - this.gap(), 0),
+      height: this._heights().get(widgetId) ?? 0,
     }
   }
 
@@ -399,6 +679,21 @@ export class TheSeamDashboardGridComponent {
         error: (error) => warn(`Component '${id}' could not be loaded.`, error),
       })
   }
+}
+
+function areSameItems(
+  a: readonly TheSeamDashboardGridItem[],
+  b: readonly TheSeamDashboardGridItem[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      ({ widgetId, col, span }, index) =>
+        b[index].widgetId === widgetId &&
+        b[index].col === col &&
+        b[index].span === span,
+    )
+  )
 }
 
 function warn(message: string, ...details: unknown[]): void {
