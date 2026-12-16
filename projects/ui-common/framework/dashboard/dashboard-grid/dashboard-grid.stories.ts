@@ -1,4 +1,9 @@
-import { applicationConfig, Meta, StoryObj } from '@storybook/angular'
+import {
+  applicationConfig,
+  Meta,
+  moduleMetadata,
+  StoryObj,
+} from '@storybook/angular'
 
 import { Component, Provider, Type } from '@angular/core'
 import { provideAnimations } from '@angular/platform-browser/animations'
@@ -8,6 +13,7 @@ import { expect, fireEvent, fn, waitFor } from 'storybook/test'
 
 import { faChartLine, faWrench } from '@fortawesome/free-solid-svg-icons'
 
+import { TheSeamOverlayScrollbarDirective } from '@theseam/ui-common/scrollbar'
 import { TheSeamWidgetModule } from '@theseam/ui-common/widget'
 
 import { ITheSeamDashboardWidgetsPreferencesAccessor } from '../dashboard-widgets/dashboard-widgets-preferences-accessor'
@@ -856,4 +862,119 @@ export const SavingChanges: Story = {
     await grid.settled()
     expect(grid.box('b').top).toBe(0)
   },
+}
+
+//
+// Scrolling
+//
+
+const manyWidgets: Partial<Args> = {
+  widgets: Array.from({ length: 10 }, (_, index) => ({
+    widgetId: `w${index}`,
+    component: exampleWidget(`Widget ${index + 1}`, 120),
+    span: 12,
+  })),
+  editing: true,
+}
+
+/** Holds a widget near the bottom edge until everything has scrolled by. */
+async function testScrolling(
+  canvasElement: HTMLElement,
+  findScroller: () => Element,
+) {
+  const grid = gridIn(canvasElement)
+  await grid.ready()
+  await nextPaint()
+  const scroller = findScroller()
+  const bottomEdge =
+    scroller === document.scrollingElement
+      ? window.innerHeight
+      : scroller.getBoundingClientRect().bottom
+  expect(scroller.scrollTop).toBe(0)
+
+  const { top, height } = grid.header('w0').getBoundingClientRect()
+  const pointer = grid.press(grid.header('w0'))
+  pointer.move(0, bottomEdge - 10 - (top + height / 2))
+  await nextPaint()
+
+  // It scrolls without the pointer moving, and the widget stays with the pointer.
+  const start = grid.item('w0').getBoundingClientRect().top
+  let previous = scroller.scrollTop
+  for (let i = 0; i < 10; i++) {
+    await nextPaint()
+    await nextPaint()
+    expect(scroller.scrollTop).toBeGreaterThan(previous)
+    previous = scroller.scrollTop
+    expect(
+      Math.abs(grid.item('w0').getBoundingClientRect().top - start),
+    ).toBeLessThanOrEqual(2)
+  }
+
+  // It stops at the end of the grid, not when there's nothing left to scroll,
+  // because the widget being dragged can stick out past the end.
+  await waitFor(
+    async () => {
+      const before = scroller.scrollTop
+      await nextPaint()
+      await nextPaint()
+      expect(scroller.scrollTop).toBe(before)
+    },
+    { timeout: 5000 },
+  )
+  const gridBottom = grid.container().getBoundingClientRect().bottom
+  expect(Math.abs(gridBottom + 30 - bottomEdge)).toBeLessThanOrEqual(2)
+
+  pointer.release()
+  await grid.settled()
+  const tops = grid.ids().map((id) => grid.box(id).top)
+  expect(grid.box('w0').top).toBeGreaterThan(tops[4])
+  const end = scroller.scrollTop
+  await nextPaint()
+  await nextPaint()
+  expect(scroller.scrollTop).toBe(end)
+}
+
+/** Dragging near an edge scrolls `seamOverlayScrollbar`, which apps use. */
+export const ScrollingOverlay: Story = {
+  args: manyWidgets,
+  decorators: [moduleMetadata({ imports: [TheSeamOverlayScrollbarDirective] })],
+  render: (args) => ({
+    props: args,
+    template: `
+      <div seamOverlayScrollbar style="height: 500px; width: 1200px">
+        <seam-dashboard-grid
+          [widgets]="widgets"
+          [editing]="editing"
+        ></seam-dashboard-grid>
+      </div>
+    `,
+  }),
+  play: ({ canvasElement }) =>
+    testScrolling(
+      canvasElement,
+      () => canvasElement.querySelector('.os-viewport')!,
+    ),
+}
+
+export const ScrollingNative: Story = {
+  args: manyWidgets,
+  render: (args) => ({
+    props: args,
+    template: `
+      <div data-testid="scroller" style="height: 500px; width: 1200px; overflow: auto">
+        <seam-dashboard-grid
+          [widgets]="widgets"
+          [editing]="editing"
+        ></seam-dashboard-grid>
+      </div>
+    `,
+  }),
+  play: ({ canvas, canvasElement }) =>
+    testScrolling(canvasElement, () => canvas.getByTestId('scroller')),
+}
+
+export const ScrollingPage: Story = {
+  args: { ...manyWidgets, width: 1200 },
+  play: ({ canvasElement }) =>
+    testScrolling(canvasElement, () => document.scrollingElement!),
 }

@@ -36,6 +36,7 @@ import {
   TheSeamDashboardGridRange,
   TheSeamDashboardGridWidget,
 } from './dashboard-grid.models'
+import { findScroller, scrollNearEdge } from './grid-auto-scroll'
 import {
   clampSpan,
   defaultItems,
@@ -206,6 +207,8 @@ export class TheSeamDashboardGridComponent {
     return gesture && gesture.type !== 'move' ? gesture : null
   })
   private _gestureListeners?: AbortController
+  /** Where the pointer last moved to, or null if it hasn't moved. */
+  private _gesturePointer: { clientX: number; clientY: number } | null = null
 
   /** The layout to show, including any change that is still in progress. */
   private readonly _shownItems = computed(() => {
@@ -400,7 +403,41 @@ export class TheSeamDashboardGridComponent {
       y: top,
       items,
     })
+    this._gesturePointer = null
     this._listenToGesture(event.pointerId)
+    if (type === 'move') {
+      this._scrollDuringGesture()
+    }
+  }
+
+  /** Scrolls while the pointer is held near an edge, even if it isn't moving. */
+  private _scrollDuringGesture(): void {
+    const container = this._containerRef().nativeElement
+    const scroller = findScroller(container)
+    const { signal: abortSignal } = this._gestureListeners!
+
+    const onFrame = () => {
+      if (abortSignal.aborted) {
+        return
+      }
+      const pointer = this._gesturePointer
+      if (pointer) {
+        const before = scroller.scrollTop
+        const { top, bottom } = container.getBoundingClientRect()
+        scrollNearEdge(
+          scroller,
+          { top: top - this.gap(), bottom: bottom + this.gap() },
+          pointer.clientY,
+        )
+        if (scroller.scrollTop !== before) {
+          this._updateGesture(pointer.clientX, pointer.clientY)
+          // Otherwise the widget is drawn away from the pointer for a frame.
+          this._cdr.detectChanges()
+        }
+      }
+      requestAnimationFrame(onFrame)
+    }
+    this._ngZone.runOutsideAngular(() => requestAnimationFrame(onFrame))
   }
 
   private _listenToGesture(pointerId: number): void {
@@ -446,6 +483,7 @@ export class TheSeamDashboardGridComponent {
     if (!gesture) {
       return
     }
+    this._gesturePointer = { clientX, clientY }
     const origin = this._containerRef().nativeElement.getBoundingClientRect()
     const x = clientX + gesture.offsetX - origin.left
     const y = clientY + gesture.offsetY - origin.top
