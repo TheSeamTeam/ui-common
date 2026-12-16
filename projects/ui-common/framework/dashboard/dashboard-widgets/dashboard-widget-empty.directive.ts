@@ -28,6 +28,11 @@ export class DashboardWidgetEmptyDirective implements OnInit, OnDestroy {
   private _observer?: ResizeObserver
 
   ngOnInit() {
+    // Not available in jsdom, which apps use for tests.
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+
     this._ngZone.runOutsideAngular(() => {
       this._observer = new ResizeObserver(() => {
         this._element
