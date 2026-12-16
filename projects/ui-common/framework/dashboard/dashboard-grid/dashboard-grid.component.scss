@@ -1,0 +1,149 @@
+@import '../styles/utilities';
+// Hides the text that is only announced to screen readers.
+@import '@angular/cdk/a11y-prebuilt';
+
+seam-dashboard-grid {
+  display: block;
+  position: relative;
+  // Auto margins stop it from stretching in a flex column.
+  width: 100%;
+  max-width: $seam-dashboard-width;
+  margin: 0 auto;
+}
+
+.seam-dashboard-grid-ruler {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 0;
+}
+
+.seam-dashboard-grid {
+  position: relative;
+  // Hidden until everything is measured, so widgets don't visibly jump around.
+  visibility: hidden;
+
+  &--ready {
+    visibility: visible;
+  }
+
+  &--animate .seam-dashboard-grid-item:not(.seam-dashboard-grid-item--moving),
+  &--animate .seam-dashboard-grid-outline {
+    transition:
+      transform 200ms cubic-bezier(0, 0, 0.2, 1),
+      width 200ms cubic-bezier(0, 0, 0.2, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+.seam-dashboard-grid-item,
+.seam-dashboard-grid-outline {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.seam-dashboard-grid-item {
+  // Leaves room for the focus outline when it is scrolled into view.
+  scroll-margin: 10px;
+}
+
+.seam-dashboard-grid-item:focus-visible {
+  outline: 2px solid $primary;
+  outline-offset: 2px;
+  border-radius: $border-radius;
+}
+
+.seam-dashboard-grid-item--moving {
+  z-index: 2;
+  opacity: 0.9;
+  border-radius: $border-radius;
+  box-shadow:
+    0 5px 5px -3px rgba(0, 0, 0, 0.2),
+    0 8px 10px 1px rgba(0, 0, 0, 0.14),
+    0 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+
+.seam-dashboard-grid-outline {
+  border: 2px dashed rgba($primary, 0.6);
+  border-radius: $border-radius;
+  background: rgba($primary, 0.08);
+}
+
+.seam-dashboard-grid-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 20px;
+  cursor: ew-resize;
+  touch-action: none;
+
+  &--left {
+    left: -10px;
+  }
+
+  &--right {
+    right: -10px;
+  }
+
+  // The visible part.
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 8px;
+    width: 4px;
+    max-height: 48px;
+    margin: auto 0;
+    border-radius: 2px;
+    background: $secondary;
+    opacity: 0.4;
+  }
+
+  &--active::after {
+    max-height: none;
+    background: $primary;
+    opacity: 1;
+  }
+}
+
+.seam-dashboard-grid:not(
+    .seam-dashboard-grid--moving,
+    .seam-dashboard-grid--resizing
+  )
+  .seam-dashboard-grid-handle:hover::after {
+  max-height: none;
+  background: $primary;
+  opacity: 1;
+}
+
+.seam-dashboard-grid--editing {
+  user-select: none;
+
+  .seam-dashboard-grid-item .cdk-drag-handle,
+  .seam-dashboard-grid-item:not(:has(.cdk-drag-handle)) {
+    cursor: move;
+    touch-action: none;
+  }
+
+  // The whole widget is its drag handle, so its content can't be used.
+  .seam-dashboard-grid-item:not(:has(.cdk-drag-handle))
+    .seam-dashboard-grid-content {
+    pointer-events: none;
+  }
+}
+
+// Widgets snap to columns, so the pointer is often away from what it's dragging.
+:root:has(.seam-dashboard-grid--resizing) * {
+  cursor: ew-resize !important;
+}
+
+:root:has(.seam-dashboard-grid--moving) * {
+  cursor: move !important;
+}

@@ -1,6 +1,7 @@
 import { PortalModule, TemplatePortal } from '@angular/cdk/portal'
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ContentChild,
   forwardRef,
@@ -63,6 +64,7 @@ export const THE_SEAM_BASE_LAYOUT: any = {
 export class TheSeamBaseLayoutComponent
   implements OnInit, TheSeamBaseLayoutRef
 {
+  private readonly _cdr = inject(ChangeDetectorRef)
   private readonly _viewContainerRef = inject(ViewContainerRef)
   private readonly _layout = inject(TheSeamLayoutService)
 
@@ -201,12 +203,23 @@ export class TheSeamBaseLayoutComponent
       return
     }
     actions.push(action)
+    this._refreshActions()
   }
 
   public unregisterAction(action: TheSeamBaseLayoutAction | string): void {
     const actionName = typeof action === 'string' ? action : action.name
     const actions = this._registeredActions.value
     this._registeredActions.next(actions.filter((f) => f.name !== actionName))
+    this._refreshActions()
+  }
+
+  /**
+   * Actions are usually added and removed as content is created and destroyed,
+   * which is after the header was checked. Waits until that is done, because
+   * marking the header during it has no effect.
+   */
+  private _refreshActions(): void {
+    Promise.resolve().then(() => this._cdr.markForCheck())
   }
 
   public isActionRegistered(actionName: string): boolean {

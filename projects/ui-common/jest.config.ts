@@ -71,6 +71,8 @@ export default {
     '**/signature-input/**/*.spec.ts',
     '**/file-input/**/*.spec.ts',
     '**/guide/**/*.spec.ts',
+    '**/framework/dashboard/dashboard-grid/**/*.spec.ts',
+    '**/framework/dashboard/dashboard-widgets/**/*.spec.ts',
     '**/modal/modal-ref.spec.ts',
   ],
   moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {

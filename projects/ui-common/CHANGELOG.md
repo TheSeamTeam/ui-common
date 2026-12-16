@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.0](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.4.1...ui-common-v2.5.0) (2026-12-10)
+
+
+### Features
+
+* **graphql:** add app-wide errorHandler to DatatableGraphqlServiceConfig ([#76](https://github.com/TheSeamTeam/ui-common/issues/76)) ([55be34f](https://github.com/TheSeamTeam/ui-common/commit/55be34f703b44be74f78e434342c984f3d0e1353))
+
+
+### Bug Fixes
+
+* **datatable:** save every column resize and fix width/order resets ([#78](https://github.com/TheSeamTeam/ui-common/issues/78)) ([10e8db7](https://github.com/TheSeamTeam/ui-common/commit/10e8db7e9737f9067e7dbce41f4ae31e3df1fdc2))
+* **graphql:** accept a single non-array order clause in mock sorting ([#77](https://github.com/TheSeamTeam/ui-common/issues/77)) ([85310a5](https://github.com/TheSeamTeam/ui-common/commit/85310a5d2c1b746e2fe23ae20cdc1afb5475c101))
+
 ## [2.4.1](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.4.0...ui-common-v2.4.1) (2026-12-01)
 
 
