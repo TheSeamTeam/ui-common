@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y'
 import { NgComponentOutlet } from '@angular/common'
 import {
   afterNextRender,
@@ -48,6 +49,7 @@ import {
   layoutGrid,
   moveItem,
   resizeItem,
+  stepItem,
   toggledSpan,
 } from './grid-layout'
 import {
@@ -62,6 +64,8 @@ const SETTLE_TIME = 250
 
 /** Pressing one of these uses it, instead of starting to drag the widget. */
 const INTERACTIVE_ELEMENTS = 'button, a, input, select, textarea'
+
+let nextId = 0
 
 /** A move or resize that the user hasn't finished. */
 interface GridGesture {
@@ -105,6 +109,7 @@ export class TheSeamDashboardGridComponent {
   private readonly _destroyRef = inject(DestroyRef)
   private readonly _injector = inject(Injector)
   private readonly _ngZone = inject(NgZone)
+  private readonly _liveAnnouncer = inject(LiveAnnouncer)
   private readonly _componentLoader = inject(TheSeamDynamicComponentLoader)
   private readonly _preferencesAccessor = inject(
     THESEAM_DASHBOARD_WIDGETS_PREFERENCES_ACCESSOR,
@@ -136,6 +141,8 @@ export class TheSeamDashboardGridComponent {
 
   /** Emits when the user moves or resizes a widget. */
   readonly layoutChange = output<TheSeamDashboardGridLayoutChange>()
+
+  readonly _keyboardHelpId = `seam-dashboard-grid-help-${nextId++}`
 
   private readonly _rulerRef =
     viewChild.required<ElementRef<HTMLElement>>('ruler')
@@ -262,6 +269,7 @@ export class TheSeamDashboardGridComponent {
         component,
         injector,
         isMoving,
+        label: labelFor(widget),
         isResizable: widget.resizable ?? true,
         left: isMoving ? gesture.x : left,
         top: isMoving ? gesture.y : top,
@@ -549,6 +557,89 @@ export class TheSeamDashboardGridComponent {
     }
   }
 
+  _onKeydown(event: KeyboardEvent, widgetId: string): void {
+    if (
+      !this.editing() ||
+      this._gesture() ||
+      // Keys pressed in the widget's content belong to the content.
+      event.target !== event.currentTarget ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    ) {
+      return
+    }
+
+    const items = this._items()
+    const item = items.find((i) => i.widgetId === widgetId)!
+    const widget = this._validWidgets().find((w) => w.widgetId === widgetId)!
+    const changed = event.shiftKey
+      ? this._itemsAfterResizeKey(event.key, items, item, widget)
+      : this._itemsAfterMoveKey(event.key, items, item)
+    if (changed === undefined) {
+      return
+    }
+    // Even if nothing changes, so the page doesn't scroll at the last position.
+    event.preventDefault()
+    if (changed === null || this._looksSame(items, changed)) {
+      return
+    }
+
+    this._commit(changed)
+    const { col, span } = changed.find((i) => i.widgetId === widgetId)!
+    const order = this._visualOrder()
+    this._liveAnnouncer.announce(
+      event.shiftKey
+        ? `${labelFor(widget)} is ${span} of ${this._cols()} columns wide`
+        : `${labelFor(widget)} moved to column ${col + 1}, position ${
+            order.indexOf(widgetId) + 1
+          } of ${order.length}`,
+    )
+  }
+
+  /** Undefined if the key doesn't move widgets, or null if it can't go there. */
+  private _itemsAfterMoveKey(
+    key: string,
+    items: TheSeamDashboardGridItem[],
+    item: TheSeamDashboardGridItem,
+  ): TheSeamDashboardGridItem[] | null | undefined {
+    const m = this._measurements()
+    switch (key) {
+      case 'ArrowUp':
+        return stepItem(items, item.widgetId, 'up', m)
+      case 'ArrowDown':
+        return stepItem(items, item.widgetId, 'down', m)
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        const col = item.col + (key === 'ArrowLeft' ? -1 : 1)
+        if (col < 0 || col + item.span > this._cols()) {
+          return null
+        }
+        const top = this._layout().tops.get(item.widgetId)!
+        return moveItem(items, { ...item, col }, top, m)
+      }
+      default:
+        return undefined
+    }
+  }
+
+  /** Undefined if the key doesn't resize widgets, or null if it can't. */
+  private _itemsAfterResizeKey(
+    key: string,
+    items: TheSeamDashboardGridItem[],
+    item: TheSeamDashboardGridItem,
+    widget: TheSeamDashboardGridWidget,
+  ): TheSeamDashboardGridItem[] | null | undefined {
+    if (key !== 'ArrowLeft' && key !== 'ArrowRight') {
+      return undefined
+    }
+    if (widget.resizable === false) {
+      return null
+    }
+    const span = item.span + (key === 'ArrowLeft' ? -1 : 1)
+    return this._resizedItems(items, item, 'right', span)
+  }
+
   /** Keeps the resized widget where it is, and lets others make room for it. */
   private _resizedItems(
     items: TheSeamDashboardGridItem[],
@@ -622,18 +713,21 @@ export class TheSeamDashboardGridComponent {
     }, SETTLE_TIME)
   }
 
-  private _updateDomOrder(): void {
+  /** Widget ids from top to bottom, then left to right. */
+  private _visualOrder(): string[] {
     const { tops } = this._layout()
-    const order = [...this._items()]
+    return [...this._items()]
       .sort(
         (a, b) =>
           tops.get(a.widgetId)! - tops.get(b.widgetId)! || a.col - b.col,
       )
       .map((i) => i.widgetId)
+  }
 
+  private _updateDomOrder(): void {
     // Elements lose focus when they are moved.
     const focused = document.activeElement
-    this._domOrder.set(order)
+    this._domOrder.set(this._visualOrder())
     if (
       focused instanceof HTMLElement &&
       this._containerRef().nativeElement.contains(focused)
@@ -717,6 +811,10 @@ export class TheSeamDashboardGridComponent {
         error: (error) => warn(`Component '${id}' could not be loaded.`, error),
       })
   }
+}
+
+function labelFor({ label, widgetId }: TheSeamDashboardGridWidget): string {
+  return label ?? widgetId
 }
 
 function areSameItems(

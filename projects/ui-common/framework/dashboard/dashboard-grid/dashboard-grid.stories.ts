@@ -98,6 +98,17 @@ class StoryGridCssHiddenComponent {}
 })
 class StoryGridHeaderlessComponent {}
 
+@Component({
+  selector: 'story-grid-input',
+  template: `
+    <seam-widget titleText="Has an Input">
+      <input type="text" aria-label="Example input" />
+    </seam-widget>
+  `,
+  imports: [TheSeamWidgetModule],
+})
+class StoryGridInputComponent {}
+
 const widgetA = { widgetId: 'a', component: exampleWidget('Widget A', 150) }
 const widgetB = { widgetId: 'b', component: exampleWidget('Widget B', 80) }
 const widgetC = { widgetId: 'c', component: exampleWidget('Widget C', 220) }
@@ -977,4 +988,112 @@ export const ScrollingPage: Story = {
   args: { ...manyWidgets, width: 1200 },
   play: ({ canvasElement }) =>
     testScrolling(canvasElement, () => document.scrollingElement!),
+}
+
+//
+// Keyboard
+//
+
+const keyboardWidgets: Partial<Args> = {
+  widgets: [widgetA, widgetB, widgetC, { ...widgetD, label: 'Widget D' }],
+  editing: true,
+}
+
+/** With a widget focused, arrow keys move it, and Shift changes its width. */
+export const Keyboard: Story = {
+  args: keyboardWidgets,
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const item = grid.item('d')
+    expect(item).toHaveAttribute('tabindex', '0')
+    expect(item).toHaveAttribute('role', 'group')
+    expect(item).toHaveAttribute('aria-label', 'Widget D')
+    expect(item).toHaveAccessibleDescription(/arrow keys/i)
+    expect(grid.item('a')).toHaveAttribute('aria-label', 'a')
+
+    const press = async (key: string, shiftKey = false) => {
+      const isUnhandled = fireEvent.keyDown(item, { key, shiftKey })
+      await grid.settled()
+      return !isUnhandled
+    }
+    const announced = (text: string) =>
+      waitFor(() =>
+        expect(
+          document.querySelector('.cdk-live-announcer-element'),
+        ).toHaveTextContent(text),
+      )
+
+    item.focus()
+    expect(await press('ArrowRight')).toBe(true)
+    expect(grid.place('d')).toBe('1+4')
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(1)
+    await announced('Widget D moved to column 2, position 4 of 4')
+
+    // Above A, but still below B, which is shorter.
+    await press('ArrowUp')
+    expect(grid.box('d').top).toBeCloseTo(grid.box('b').bottom + 30, 1)
+    expect(grid.box('a').top).toBeCloseTo(grid.box('d').bottom + 30, 1)
+    expect(args.onLayoutChange).toHaveBeenCalledTimes(2)
+    await announced('Widget D moved to column 2, position 3 of 4')
+
+    await press('ArrowRight', true)
+    expect(grid.place('d')).toBe('1+5')
+    await announced('Widget D is 5 of 12 columns wide')
+    for (let i = 0; i < 5; i++) {
+      await press('ArrowLeft', true)
+    }
+    expect(grid.place('d')).toBe('1+2')
+
+    // Focus survives its element being moved to match its new position.
+    expect(document.activeElement).toBe(item)
+    const positions = grid.ids().map((id) => {
+      const { left, top } = grid.box(id)
+      return top * 10000 + left
+    })
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  },
+}
+
+/** Keys that can't do anything don't count as changes. */
+export const KeyboardLimits: Story = {
+  args: {
+    widgets: [
+      { ...widgetA, resizable: false },
+      { widgetId: 'input', component: StoryGridInputComponent },
+    ],
+    editing: true,
+  },
+  play: async ({ canvas, canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+
+    for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowDown']) {
+      fireEvent.keyDown(grid.item('a'), { key })
+    }
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      fireEvent.keyDown(grid.item('a'), { key, shiftKey: true })
+    }
+    fireEvent.keyDown(grid.item('a'), { key: 'ArrowRight', ctrlKey: true })
+
+    const input = canvas.getByRole('textbox')
+    expect(fireEvent.keyDown(input, { key: 'ArrowRight' })).toBe(true)
+
+    await grid.settled()
+    expect(args.onLayoutChange).not.toHaveBeenCalled()
+  },
+}
+
+/** Widgets are only in the tab order while editing. */
+export const KeyboardLocked: Story = {
+  args: { ...keyboardWidgets, editing: false },
+  play: async ({ canvasElement, args }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    for (const name of ['tabindex', 'role', 'aria-label', 'aria-describedby']) {
+      expect(grid.item('d')).not.toHaveAttribute(name)
+    }
+    fireEvent.keyDown(grid.item('d'), { key: 'ArrowRight' })
+    expect(args.onLayoutChange).not.toHaveBeenCalled()
+  },
 }

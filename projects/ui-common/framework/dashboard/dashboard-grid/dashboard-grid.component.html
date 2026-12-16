@@ -2,6 +2,12 @@
      size when the grid's height does. -->
 <div #ruler class="seam-dashboard-grid-ruler"></div>
 
+<!-- Only for `aria-describedby`, which can read hidden elements. -->
+<div [id]="_keyboardHelpId" hidden>
+  Use the arrow keys to move this widget. Hold Shift and use the left and right
+  arrow keys to change its width.
+</div>
+
 <div
   #container
   class="seam-dashboard-grid"
@@ -30,9 +36,14 @@
       class="seam-dashboard-grid-item"
       [class.seam-dashboard-grid-item--moving]="w.isMoving"
       [attr.data-widget-id]="w.widgetId"
+      [attr.tabindex]="editing() ? 0 : null"
+      [attr.role]="editing() ? 'group' : null"
+      [attr.aria-label]="editing() ? w.label : null"
+      [attr.aria-describedby]="editing() ? _keyboardHelpId : null"
       [style.width.px]="w.width"
       [style.transform]="'translate(' + w.left + 'px, ' + w.top + 'px)'"
       (pointerdown)="_startMoving($event, w.widgetId)"
+      (keydown)="_onKeydown($event, w.widgetId)"
     >
       <div class="seam-dashboard-grid-content">
         <ng-container
