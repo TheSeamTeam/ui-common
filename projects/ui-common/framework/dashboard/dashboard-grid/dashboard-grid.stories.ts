@@ -18,6 +18,7 @@ import { TheSeamWidgetModule } from '@theseam/ui-common/widget'
 
 import { ITheSeamDashboardWidgetsPreferencesAccessor } from '../dashboard-widgets/dashboard-widgets-preferences-accessor'
 import { THESEAM_DASHBOARD_WIDGETS_PREFERENCES_ACCESSOR } from '../dashboard-widgets/dashboard-widgets-preferences-accessor-token'
+import { TheSeamBaseLayoutModule } from '../../base-layout'
 import { TheSeamDashboardGridComponent } from './dashboard-grid.component'
 import { TheSeamDashboardGridWidget } from './dashboard-grid.models'
 
@@ -108,6 +109,40 @@ class StoryGridHeaderlessComponent {}
   imports: [TheSeamWidgetModule],
 })
 class StoryGridInputComponent {}
+
+@Component({
+  selector: 'story-grid-tiles',
+  template: `
+    <div
+      style="display: grid; gap: 15px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))"
+    >
+      @for (tile of tiles; track tile.label) {
+        <seam-widget [hasHeader]="false">
+          <div class="text-center">
+            <div class="h4 mb-0">{{ tile.value }}</div>
+            {{ tile.label }}
+          </div>
+        </seam-widget>
+      }
+    </div>
+  `,
+  imports: [TheSeamWidgetModule],
+})
+class StoryGridTilesComponent {
+  readonly tiles = [
+    { label: 'Open', value: 12 },
+    { label: 'Pending', value: 7 },
+    { label: 'Approved', value: 31 },
+    { label: 'Rejected', value: 2 },
+    { label: 'Archived', value: 85 },
+  ]
+}
+
+@Component({
+  selector: 'story-grid-heading',
+  template: `<h5 class="mb-0 pb-1 border-bottom">Status</h5>`,
+})
+class StoryGridHeadingComponent {}
 
 const widgetA = { widgetId: 'a', component: exampleWidget('Widget A', 150) }
 const widgetB = { widgetId: 'b', component: exampleWidget('Widget B', 80) }
@@ -513,6 +548,60 @@ export const FailedToLoad: Story = {
     const grid = gridIn(canvasElement)
     await grid.ready()
     expect(['a', 'b'].map(grid.place)).toEqual(['0+4', '4+4'])
+  },
+}
+
+//
+// Full-width widgets
+//
+
+const fullWidth = { wide: 12, medium: 8, narrow: 4 }
+
+/** Several small elements can be one widget that adapts to its width. */
+export const FullWidthTiles: Story = {
+  args: {
+    widgets: [
+      {
+        widgetId: 'tiles',
+        component: StoryGridTilesComponent,
+        span: fullWidth,
+      },
+      widgetA,
+      widgetB,
+      widgetC,
+    ],
+    editing: true,
+  },
+}
+
+/** A full-width heading starts a straight line across the grid. */
+export const SectionHeading: Story = {
+  args: {
+    widgets: [
+      widgetA,
+      widgetB,
+      widgetC,
+      {
+        widgetId: 'heading',
+        component: StoryGridHeadingComponent,
+        span: fullWidth,
+        resizable: false,
+      },
+      ...['Open', 'Pending', 'Approved', 'Rejected'].map((title) => ({
+        widgetId: title.toLowerCase(),
+        component: exampleWidget(title, 40),
+        span: { wide: 3, medium: 2, narrow: 2 },
+      })),
+    ],
+    editing: true,
+  },
+  play: async ({ canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const tops = ['open', 'pending', 'approved', 'rejected'].map(
+      (id) => grid.box(id).top,
+    )
+    expect(new Set(tops).size).toBe(1)
   },
 }
 
@@ -1095,5 +1184,64 @@ export const KeyboardLocked: Story = {
     }
     fireEvent.keyDown(grid.item('d'), { key: 'ArrowRight' })
     expect(args.onLayoutChange).not.toHaveBeenCalled()
+  },
+}
+
+//
+// Base layout
+//
+
+/** The base layout gets a button that turns editing on and off. */
+export const InBaseLayout: Story = {
+  args: manyWidgets,
+  decorators: [moduleMetadata({ imports: [TheSeamBaseLayoutModule] })],
+  render: (args) => ({
+    props: { ...args, editing: false, shown: true, toggleVisible: true },
+    template: `
+      <button type="button" (click)="toggleVisible = !toggleVisible">Show or hide toggle</button>
+      <button type="button" (click)="shown = !shown">Show or hide grid</button>
+      <div style="height: 600px; width: 1200px">
+        <seam-base-layout [showSidebar]="false">
+          <ng-container *seamBaseLayoutContent>
+            @if (shown) {
+              <seam-dashboard-grid
+                [widgets]="widgets"
+                [(editing)]="editing"
+                [editToggleVisible]="toggleVisible"
+              ></seam-dashboard-grid>
+            }
+          </ng-container>
+        </seam-base-layout>
+      </div>
+    `,
+  }),
+  play: async ({ canvas, canvasElement }) => {
+    const grid = gridIn(canvasElement)
+    await grid.ready()
+    const click = (name: string) =>
+      fireEvent.click(canvas.getByRole('button', { name }))
+    const toggle = () => canvas.queryByTitle(/^(Modify|Lock the) Dashboard$/)
+
+    await waitFor(() => expect(toggle()).not.toBeNull())
+    expect(toggle()).toHaveAttribute('title', 'Modify Dashboard')
+    expect(grid.container()).not.toHaveClass('seam-dashboard-grid--editing')
+
+    fireEvent.click(toggle()!)
+    await waitFor(() => {
+      expect(toggle()).toHaveAttribute('title', 'Lock the Dashboard')
+      expect(grid.container()).toHaveClass('seam-dashboard-grid--editing')
+    })
+
+    await testScrolling(
+      canvasElement,
+      () => grid.container().closest('.os-viewport')!,
+    )
+
+    click('Show or hide toggle')
+    await waitFor(() => expect(toggle()).toBeNull())
+    click('Show or hide toggle')
+    await waitFor(() => expect(toggle()).not.toBeNull())
+    click('Show or hide grid')
+    await waitFor(() => expect(toggle()).toBeNull())
   },
 }

@@ -69,3 +69,16 @@
     </div>
   }
 </div>
+
+<!-- Shown by the base layout. -->
+<ng-template #editToggle>
+  <button
+    seamButton
+    theme="baselayout-action"
+    type="button"
+    [title]="editing() ? 'Lock the Dashboard' : 'Modify Dashboard'"
+    (click)="editing.set(!editing())"
+  >
+    <seam-icon [icon]="editing() ? _faUnlock : _faLock"></seam-icon>
+  </button>
+</ng-template>

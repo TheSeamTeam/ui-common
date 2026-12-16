@@ -19,6 +19,7 @@ import {
   NgZone,
   output,
   signal,
+  TemplateRef,
   Type,
   untracked,
   viewChild,
@@ -27,9 +28,14 @@ import {
 } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 
+import { faLock, faUnlock } from '@fortawesome/free-solid-svg-icons'
+
+import { TheSeamButtonsModule } from '@theseam/ui-common/buttons'
 import { TheSeamDynamicComponentLoader } from '@theseam/ui-common/dynamic-component-loader'
+import { TheSeamIconModule } from '@theseam/ui-common/icon'
 import { THESEAM_WIDGET_DATA } from '@theseam/ui-common/widget'
 
+import { THESEAM_BASE_LAYOUT_REF } from '../../base-layout/base-layout-tokens'
 import { THESEAM_DASHBOARD_WIDGETS_PREFERENCES_ACCESSOR } from '../dashboard-widgets/dashboard-widgets-preferences-accessor-token'
 import {
   TheSeamDashboardGridItem,
@@ -64,6 +70,8 @@ const SETTLE_TIME = 250
 
 /** Pressing one of these uses it, instead of starting to drag the widget. */
 const INTERACTIVE_ELEMENTS = 'button, a, input, select, textarea'
+
+const EDIT_TOGGLE_ACTION_NAME = 'dashboard-grid-edit-toggle'
 
 let nextId = 0
 
@@ -102,7 +110,7 @@ interface GridGesture {
   styleUrls: ['./dashboard-grid.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [NgComponentOutlet],
+  imports: [NgComponentOutlet, TheSeamButtonsModule, TheSeamIconModule],
 })
 export class TheSeamDashboardGridComponent {
   private readonly _cdr = inject(ChangeDetectorRef)
@@ -111,6 +119,9 @@ export class TheSeamDashboardGridComponent {
   private readonly _ngZone = inject(NgZone)
   private readonly _liveAnnouncer = inject(LiveAnnouncer)
   private readonly _componentLoader = inject(TheSeamDynamicComponentLoader)
+  private readonly _baseLayoutRef = inject(THESEAM_BASE_LAYOUT_REF, {
+    optional: true,
+  })
   private readonly _preferencesAccessor = inject(
     THESEAM_DASHBOARD_WIDGETS_PREFERENCES_ACCESSOR,
     { optional: true },
@@ -139,11 +150,21 @@ export class TheSeamDashboardGridComponent {
   /** Whether the user can move and resize widgets. */
   readonly editing = model(false)
 
+  /**
+   * Whether to add a button to the base layout that turns `editing` on and off.
+   * Does nothing outside of a `seam-base-layout`.
+   */
+  readonly editToggleVisible = input(true)
+
   /** Emits when the user moves or resizes a widget. */
   readonly layoutChange = output<TheSeamDashboardGridLayoutChange>()
 
+  readonly _faLock = faLock
+  readonly _faUnlock = faUnlock
   readonly _keyboardHelpId = `seam-dashboard-grid-help-${nextId++}`
 
+  private readonly _editToggleTpl =
+    viewChild.required<TemplateRef<unknown>>('editToggle')
   private readonly _rulerRef =
     viewChild.required<ElementRef<HTMLElement>>('ruler')
   private readonly _containerRef =
@@ -348,6 +369,7 @@ export class TheSeamDashboardGridComponent {
     })
 
     this._observeSizes()
+    this._registerEditToggle()
 
     this._destroyRef.onDestroy(() => {
       clearTimeout(this._settleTimer)
@@ -741,6 +763,29 @@ export class TheSeamDashboardGridComponent {
         { injector: this._injector },
       )
     }
+  }
+
+  private _registerEditToggle(): void {
+    const baseLayoutRef = this._baseLayoutRef
+    if (!baseLayoutRef) {
+      return
+    }
+    const unregister = () =>
+      baseLayoutRef.unregisterAction(EDIT_TOGGLE_ACTION_NAME)
+
+    afterRenderEffect(() => {
+      if (this.editToggleVisible()) {
+        baseLayoutRef.registerAction({
+          type: 'template',
+          name: EDIT_TOGGLE_ACTION_NAME,
+          label: 'Toggle Dashboard Editing',
+          template: this._editToggleTpl(),
+        })
+      } else {
+        unregister()
+      }
+    })
+    this._destroyRef.onDestroy(unregister)
   }
 
   private _observeSizes(): void {

@@ -3,7 +3,8 @@
 **Date:** 2026-12-16
 **Entry point:** `@theseam/ui-common/framework` (beside the existing dashboard)
 **Branch:** `marklb/widget-grid-v2`
-**Status:** Approved 2026-12-16
+**Status:** Implemented. Moving was corrected during implementation: trying each
+place in the list, as first written, missed some landing spots.
 
 Items marked **(call)** were decided while writing this, not in discussion.
 
@@ -107,7 +108,8 @@ always calculated, never stored:
   width was tried and rejected, because it blocked reasonable placements such as
   centering a small widget under a larger one.
 - The column is the one nearest the dragged widget's left edge.
-- The place in the list is found by trying each one and keeping the result whose
+- The place in the list is found by trying the widget above all the others, then
+  after the ones that end above each possible height, and keeping the result whose
   top is closest to the dragged widget's top. Ties go to the result that moves
   the other widgets least in total. This must be calculated from the layout as it
   was when the drag started, so the result depends only on the pointer and
