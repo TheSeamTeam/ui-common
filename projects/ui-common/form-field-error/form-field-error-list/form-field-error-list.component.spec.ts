@@ -1,10 +1,4 @@
-import {
-  ComponentFixture,
-  fakeAsync,
-  TestBed,
-  tick,
-  waitForAsync,
-} from '@angular/core/testing'
+import { fakeAsync, tick } from '@angular/core/testing'
 import {
   UntypedFormControl,
   ReactiveFormsModule,
@@ -12,7 +6,6 @@ import {
 } from '@angular/forms'
 import { createComponentFactory, Spectator } from '@ngneat/spectator/jest'
 
-import { FormFieldErrorComponent } from '../form-field-error/form-field-error.component'
 import {
   FormFieldErrorListComponent,
   IErrorRecord,
@@ -29,7 +22,6 @@ describe('FormFieldErrorListComponent', () => {
   let spectator: Spectator<FormFieldErrorListComponent>
   const createComponent = createComponentFactory({
     component: FormFieldErrorListComponent,
-    declarations: [FormFieldErrorComponent],
     imports: [ReactiveFormsModule],
   })
 
@@ -102,15 +94,29 @@ describe('FormFieldErrorListComponent', () => {
     expect(countRecordsByValidator('required', records)).toBe(1)
   }))
 
-  // it('should show placeholder when no errors', () => {
+  it('should update the placeholders when numPaddingErrors changes', () => {
+    spectator = createComponent({
+      props: { control: new UntypedFormControl() },
+    })
+    expect(spectator.queryAll('seam-form-field-error').length).toBe(1)
+    spectator.setInput('numPaddingErrors', 3)
+    expect(spectator.queryAll('seam-form-field-error').length).toBe(3)
+  })
 
-  // })
-
-  // it('should show placeholder when error exists without message or template', () => {
-
-  // })
-
-  // it('should update number of errors if maxErrors changes', () => {
-
-  // })
+  it('should update the errors when maxErrors changes', () => {
+    const control = new UntypedFormControl('a', [
+      Validators.email,
+      Validators.minLength(5),
+    ])
+    control.markAsTouched()
+    const errors: IErrorRecord[] = [
+      { validatorName: 'email', error: null, message: 'One' },
+      { validatorName: 'minlength', error: null, message: 'Two' },
+    ]
+    spectator = createComponent({ props: { control, errors } })
+    spectator.detectChanges()
+    expect(spectator.queryAll('seam-form-field-error').length).toBe(2)
+    spectator.setInput('maxErrors', 1)
+    expect(spectator.queryAll('seam-form-field-error').length).toBe(1)
+  })
 })

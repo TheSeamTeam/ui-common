@@ -43,6 +43,8 @@ export default {
     '**/buttons/**/*.spec.ts',
     // '**/framework/side-nav/**/*.spec.ts',
     '**/framework/form/**/*.spec.ts',
+    '**/form-field/**/*.spec.ts',
+    '**/form-field-error/**/*.spec.ts',
     '**/utils/**/*.spec.ts',
     '**/google-maps/**/*.spec.ts',
     '**/validators/**/*.spec.ts',
