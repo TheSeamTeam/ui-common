@@ -292,6 +292,31 @@ describe('SideNavComponent', () => {
       ])
     })
 
+    it('toggles a group whose children were added to an existing item', () => {
+      const lazy: ISideNavItem = {
+        id: 'lazy',
+        itemType: 'basic',
+        label: 'Lazy',
+      }
+      create([lazy, ...nestedItems()])
+
+      lazy.children = [{ itemType: 'link', label: 'Late', link: '/not' }]
+      spectator.component.toggleGroup('p')
+      spectator.detectChanges()
+
+      spectator.click(toggle('Lazy'))
+      expect(toggle('Lazy')).toHaveAttribute('aria-expanded', 'true')
+      expect(spectator.component.isGroupExpanded('lazy')).toBe(true)
+    })
+
+    it('does not warn when clicking an item without children', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation()
+      create([{ itemType: 'basic', label: 'Plain' }])
+      spectator.click(toggle('Plain'))
+      expect(warn).not.toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
     it('accepts null items, then items, then replaced items', () => {
       create(null)
       expect(spectator.queryAll('seam-side-nav-item').length).toBe(0)

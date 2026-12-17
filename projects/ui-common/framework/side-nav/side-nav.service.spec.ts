@@ -373,6 +373,28 @@ describe('TheSeamSideNavService', () => {
       warn.mockRestore()
     })
 
+    it('finds a group added to existing items by its id, and keeps it through navigation', async () => {
+      const items = setItems(link('/baz'))
+      items.push(fooGroup('late'))
+      spectator.service.setGroupExpanded('late', true, 'app')
+      expect(expanded('late')).toBe(true)
+
+      const [p] = setItems(group('p', link('/baz')))
+      ;(p as any).children.push(fooGroup('n'))
+      await navigate(['/foo'])
+      expect(expanded('n')).toBe(true)
+      expect(expanded('p')).toBe(true)
+    })
+
+    it('warns about a duplicate id only once', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation()
+      setItems(fooGroup(), fooGroup())
+      await navigate(['/foo'])
+      await navigate(['/baz'])
+      expect(warn).toHaveBeenCalledTimes(1)
+      warn.mockRestore()
+    })
+
     it('warns and does nothing for an unknown id or an item without children', () => {
       const warn = jest.spyOn(console, 'warn').mockImplementation()
       const [l] = setItems(link('/foo'))

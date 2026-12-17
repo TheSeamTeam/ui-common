@@ -83,6 +83,8 @@ export class TheSeamSideNavService {
    */
   public readonly groupChosen = this._groupChosen.asObservable()
 
+  private _items: ISideNavItem[] = []
+
   /** The groups in the most recently set items. */
   private readonly _groups = new Set<ISideNavItem>()
   private readonly _groupsById = new Map<string, ISideNavItem>()
@@ -94,6 +96,7 @@ export class TheSeamSideNavService {
   private readonly _pendingGroupChanges: TheSeamSideNavGroupExpandedChange[] =
     []
   private _settingItems = false
+  private readonly _warnedIds = new Set<string>()
 
   constructor(private readonly _router: Router) {
     this.loading$ = this._updatingCount.pipe(
@@ -124,6 +127,7 @@ export class TheSeamSideNavService {
           )
           .subscribe(() => {
             try {
+              this._refreshGroups()
               this.updateItemsStates(items)
             } catch (err) {
               subscriber.error(err)
@@ -273,9 +277,8 @@ export class TheSeamSideNavService {
   }
 
   private _setItems(items: ISideNavItem[]): void {
-    this._groups.clear()
-    this._groupsById.clear()
-    this._collectGroups(items)
+    this._items = items
+    this._refreshGroups()
 
     this._settingItems = true
     try {
@@ -283,6 +286,16 @@ export class TheSeamSideNavService {
     } finally {
       this._settingItems = false
     }
+  }
+
+  /**
+   * Apps can add children to existing items without setting new items, so this
+   * can't only be done when items are set.
+   */
+  private _refreshGroups(): void {
+    this._groups.clear()
+    this._groupsById.clear()
+    this._collectGroups(this._items)
   }
 
   private _collectGroups(items: ISideNavItem[]): void {
@@ -295,7 +308,8 @@ export class TheSeamSideNavService {
       if (item.id !== undefined) {
         if (!this._groupsById.has(item.id)) {
           this._groupsById.set(item.id, item)
-        } else {
+        } else if (!this._warnedIds.has(item.id)) {
+          this._warnedIds.add(item.id)
           warn(`Multiple items have the id '${item.id}'. Using the first.`)
         }
       }
@@ -305,6 +319,18 @@ export class TheSeamSideNavService {
   }
 
   private _findGroup(group: TheSeamSideNavGroupRef): ISideNavItem | undefined {
+    const item = this._lookUpGroup(group)
+    if (item) {
+      return item
+    }
+
+    this._refreshGroups()
+    return this._lookUpGroup(group)
+  }
+
+  private _lookUpGroup(
+    group: TheSeamSideNavGroupRef,
+  ): ISideNavItem | undefined {
     if (typeof group === 'string') {
       return this._groupsById.get(group)
     }

@@ -209,7 +209,9 @@ export class SideNavItemComponent implements OnDestroy {
 
   public toggleChildren(): void {
     if (this.item && this._sideNav.userToggleGroup) {
-      this._sideNav.userToggleGroup(this.item)
+      if (this.hasChildren) {
+        this._sideNav.userToggleGroup(this.item)
+      }
       return
     }
 
