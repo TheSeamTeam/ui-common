@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.5.0...ui-common-v2.5.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **form-field:** render help text below the control ([#80](https://github.com/TheSeamTeam/ui-common/issues/80)) ([9b4db7a](https://github.com/TheSeamTeam/ui-common/commit/9b4db7a791db6e3926b85ae9ad28cab158a002ae))
+
 ## [2.5.0](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.4.1...ui-common-v2.5.0) (2026-12-10)
 
 
