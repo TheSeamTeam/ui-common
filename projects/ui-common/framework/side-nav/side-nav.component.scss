@@ -12,20 +12,65 @@ seam-side-nav,
   .side-nav-inner-wrapper {
     background: $seam-side-nav-bg;
     height: 100%;
+    width: var(--seam-side-nav-width, 260px);
+    transition:
+      width 0.2s ease-in-out,
+      transform 0.2s ease-in-out;
+
+    &.side-nav--collapsed {
+      width: var(--seam-side-nav-collapsed-width, 50px);
+      overflow-x: hidden;
+    }
+
+    // The component binds the size and position, using its `expand*` inputs.
+    &.side-nav--overlay {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: calc(100vw - 50px);
+      z-index: 9999;
+    }
   }
 
   .side-nav-backdrop {
     background: $seam-side-nav-background-bg-color;
     width: 100vw;
     height: 100vh;
+    opacity: 1;
+    transition: opacity 0.2s ease-in-out;
 
+    // The backdrop gives the overlay its space, so it keeps its size until the
+    // side nav is done moving out of view.
     &.side-nav-backdrop-hidden {
-      display: none;
+      opacity: 0;
+      visibility: hidden;
       width: 0;
       height: 0;
-      padding: 0;
-      margin: 0;
+      transition:
+        opacity 0.2s ease-in-out,
+        visibility 0s 0.2s,
+        width 0s 0.2s,
+        height 0s 0.2s;
     }
+  }
+
+  @mixin no-transitions {
+    .side-nav-inner-wrapper,
+    .side-nav-backdrop,
+    .side-nav-backdrop.side-nav-backdrop-hidden,
+    .side-nav--group-collapsible,
+    .side-nav-item--toggle-btn .svg-inline--fa {
+      transition: none !important;
+    }
+  }
+
+  &.side-nav--no-transition {
+    @include no-transitions;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @include no-transitions;
   }
 
   overflow: hidden;

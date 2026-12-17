@@ -423,6 +423,14 @@ export const Collapsed: Story = {
   }),
 }
 
+function getNavElement(canvasElement: HTMLElement): HTMLElement {
+  return canvasElement.querySelector('.side-nav-inner-wrapper') as HTMLElement
+}
+
+function clickNavToggle(canvasElement: HTMLElement): void {
+  canvasElement.querySelector<HTMLElement>('.side-nav-toggle--btn')?.click()
+}
+
 /** The toggle of the group with the given label. */
 function getGroupToggle(canvasElement: HTMLElement, label: string) {
   const groupToggle = Array.from(
@@ -503,5 +511,42 @@ export const ControlGroups: Story = {
     await expect(canvas.getByTestId('last-change')).toHaveTextContent(
       'reports expanded by app',
     )
+  },
+}
+
+/**
+ * `navWidth` and `navCollapsedWidth` set the widths when the side nav is not an
+ * overlay. Icons stay centered in the collapsed width.
+ */
+export const CustomWidths: Story = {
+  render: () => ({
+    applicationConfig: {
+      providers: [provideStoryInitialUrl('/example1')],
+    },
+    props: { items: GROUP_ITEMS },
+    template: `
+      <div class="d-flex flex-row vh-100">
+        <seam-side-nav
+          [items]="items"
+          [navWidth]="320"
+          [navCollapsedWidth]="72"
+        ></seam-side-nav>
+
+        <div class="p-4">
+          <router-outlet></router-outlet>
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const width = () =>
+      getNavElement(canvasElement).getBoundingClientRect().width
+    await expect(width()).toBeCloseTo(320, 0)
+
+    clickNavToggle(canvasElement)
+    await waitFor(() => expect(width()).toBeCloseTo(72, 0))
+
+    clickNavToggle(canvasElement)
+    await waitFor(() => expect(width()).toBeCloseTo(320, 0))
   },
 }

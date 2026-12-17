@@ -1,23 +1,19 @@
-import {
-  animate,
-  animateChild,
-  group as animationGroup,
-  query,
-  state,
-  style,
-  transition,
-  trigger,
-} from '@angular/animations'
 import { BooleanInput, coerceBooleanProperty } from '@angular/cdk/coercion'
 import { PortalModule, TemplatePortal } from '@angular/cdk/portal'
 import {
+  afterNextRender,
+  ANIMATION_MODULE_TYPE,
   ChangeDetectionStrategy,
   Component,
   ContentChild,
+  ElementRef,
   EventEmitter,
   HostBinding,
+  inject,
   Inject,
+  Injector,
   Input,
+  NgZone,
   OnDestroy,
   OnInit,
   Optional,
@@ -67,6 +63,7 @@ import {
 import { TheSeamSideNavService } from './side-nav.service'
 import { SideNavToggleComponent } from './side-nav-toggle/side-nav-toggle.component'
 import { SideNavItemComponent } from './side-nav-item/side-nav-item.component'
+import { coerceSideNavCssLength } from './side-nav-css-length'
 import { applyItemConfig } from './side-nav-utils'
 
 const EXPANDED_STATE = 'expanded'
@@ -77,24 +74,19 @@ const COLLAPSED_OVERLAY_STATE = 'collapsed-overlay'
 
 const EXPANDED_STATES = [EXPANDED_STATE, EXPANDED_OVERLAY_STATE]
 const COLLAPSED_STATES = [COLLAPSED_STATE, COLLAPSED_OVERLAY_STATE]
-const EXPAND_STATES = [...EXPANDED_STATES, ...COLLAPSED_STATES]
 
+const DEFAULT_WIDTH = '260px'
+const DEFAULT_COLLAPSED_WIDTH = '50px'
+
+const NO_TRANSITION_CLASS = 'side-nav--no-transition'
+
+/**
+ * @deprecated Not used since the side nav moved to CSS transitions. Will be
+ * removed in the next major version.
+ */
 export function sideNavExpandStateChangeFn(fromState: string, toState: string) {
-  // console.log({ fromState, toState })
   return (
     fromState !== toState &&
-    // NOTE: The current way the side nav is being used it causes the
-    // component to sometimes get placed in the wrong location initially. It
-    // is fast enough to not be noticed without an initial animation usually,
-    // so it is commented out below until the initial placement issue it
-    // fixed.
-    //
-    // (
-    //   fromState === 'void' && EXPAND_STATES.indexOf(toState) !== -1
-    //   ||
-    //   toState === 'void' && EXPAND_STATES.indexOf(fromState) !== -1
-    // )
-    // ||
     ((EXPANDED_STATES.indexOf(fromState) !== -1 &&
       COLLAPSED_STATES.indexOf(toState) !== -1) ||
       (EXPANDED_STATES.indexOf(toState) !== -1 &&
@@ -113,96 +105,6 @@ export function sideNavExpandStateChangeFn(fromState: string, toState: string) {
       useExisting: SideNavComponent,
     },
   ],
-  animations: [
-    //
-    // TODO: This animation code turned into a mess. Clean it up and make it
-    // more smooth.
-    //
-
-    trigger('sideNavAnim', [
-      transition(sideNavExpandStateChangeFn, [
-        animationGroup([
-          query('@sideNavBackdrop', animateChild(), { optional: true }),
-          query('@sideNavExpand', animateChild(), { optional: true }),
-        ]),
-      ]),
-    ]),
-
-    trigger('sideNavBackdrop', [
-      state(EXPANDED_OVERLAY_STATE, style({ opacity: '1' })),
-      state(COLLAPSED_OVERLAY_STATE, style({ opacity: '0' })),
-
-      // transition((fromState, toState, element, params) => {
-      //   console.log('sideNavBackdrop v', fromState, toState, element, params)
-      //   return false
-      // }, []),
-
-      transition(sideNavExpandStateChangeFn, animate('0.2s ease-in-out')),
-    ]),
-
-    trigger('sideNavExpand', [
-      // TODO: Make width configurable for non-overlay state.
-      state(EXPANDED_STATE, style({ width: '260px' })),
-      state(COLLAPSED_STATE, style({ width: '50px', 'overflow-x': 'hidden' })),
-
-      state(
-        EXPANDED_OVERLAY_STATE,
-        style({
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: 0,
-          height: '{{ height }}',
-          width: '{{ width }}',
-          transform: '{{ origin }}',
-          zIndex: '9999',
-        }),
-        {
-          params: {
-            origin: 'translateX(100%)',
-            height: '100%',
-            width: 'calc(100vw - 50px)',
-          },
-        },
-      ),
-      state(
-        COLLAPSED_OVERLAY_STATE,
-        style({
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: 0,
-          height: '{{ height }}',
-          width: '{{ width }}',
-          transform: '{{ origin }}',
-          'overflow-x': 'hidden',
-          zIndex: '9999',
-        }),
-        {
-          params: {
-            origin: 'translateX(0)',
-            height: '100%',
-            width: 'calc(100vw - 50px)',
-          },
-        },
-      ),
-
-      // transition(`${EXPANDED_STATE} <=> ${COLLAPSED_STATE}`, animate('0.2s ease-in-out')),
-
-      transition(sideNavExpandStateChangeFn, animate('0.2s ease-in-out')),
-
-      // transition(`${EXPANDED_STATE} <=> ${COLLAPSED_STATE}`, [
-      //   // query(':leave', animateChild(), { optional: true }),
-      //   // query(':enter', animateChild(), { optional: true }),
-      //   group([
-      //     query(':leave', animateChild(), { optional: true }),
-      //     query(':enter', animateChild(), { optional: true }),
-      //     query('@compactAnim', animateChild(), { optional: true }),
-      //     animate('5.2s ease-in-out')
-      //   ])
-      // ]),
-    ]),
-  ],
   imports: [
     CommonModule,
     A11yModule,
@@ -220,15 +122,19 @@ export class SideNavComponent
 {
   static ngAcceptInputType_hasHeaderToggle: BooleanInput
 
+  private readonly _elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
+  private readonly _injector = inject(Injector)
+  private readonly _ngZone = inject(NgZone)
+  private readonly _animationsDisabled =
+    inject(ANIMATION_MODULE_TYPE, { optional: true }) === 'NoopAnimations'
+
   private readonly _ngUnsubscribe = new Subject<void>()
+
+  private _transitionSkips = 0
 
   faBars = faBars
 
-  // @HostBinding('@sideNavExpand') _sideNavExpand = EXPANDED_STATE
-  // _sideNavExpand = EXPANDED_STATE
-
-  // @HostBinding('@sideNavAnim') _sideNavExpand = EXPANDED_STATE
-  @HostBinding('@sideNavAnim') _sideNavExpand = 'initial'
+  _sideNavExpand = 'initial'
 
   @Input() @InputBoolean() hasHeaderToggle = true
 
@@ -265,10 +171,49 @@ export class SideNavComponent
    */
   private _desktopExpanded = true
 
+  /**
+   * Width of the expanded side nav, when it is not an overlay. A number is
+   * pixels.
+   *
+   * Default: 260px
+   */
+  @Input() navWidth: string | number | undefined | null
+
+  /**
+   * Width of the collapsed side nav, when it is not an overlay. A number is
+   * pixels. Icons stay centered in this width, and stay in the same place when
+   * the side nav expands.
+   *
+   * Default: 50px
+   */
+  @Input() navCollapsedWidth: string | number | undefined | null
+
+  @HostBinding('style.--seam-side-nav-width') get _navWidthCssValue() {
+    return coerceSideNavCssLength(this.navWidth, DEFAULT_WIDTH)
+  }
+
+  @HostBinding('style.--seam-side-nav-collapsed-width')
+  get _navCollapsedWidthCssValue() {
+    return coerceSideNavCssLength(
+      this.navCollapsedWidth,
+      DEFAULT_COLLAPSED_WIDTH,
+    )
+  }
+
+  /**
+   * The edge that the side nav expands from, when it is an overlay.
+   */
   @Input() expandOrigin: 'left' | 'right' | 'top' | 'bottom' = 'left'
 
+  /**
+   * Height of the side nav, when it is an overlay.
+   */
   @Input() expandHeight = '100%'
 
+  /**
+   * Width of the side nav, when it is an overlay. Use `navWidth` for the width
+   * when it isn't.
+   */
   @Input() expandWidth = 'calc(100vw - 50px)'
 
   @Input()
@@ -318,7 +263,6 @@ export class SideNavComponent
 
   public readonly isMobile$: Observable<boolean>
   public readonly sideNavExpandedState$: Observable<string>
-  public _backdropHidden = new BehaviorSubject<boolean>(true)
 
   @ContentChild(BaseLayoutSideBarHeaderDirective, {
     static: true,
@@ -345,6 +289,10 @@ export class SideNavComponent
     @Inject(THESEAM_BASE_LAYOUT_REF)
     private readonly _baseLayoutRef?: TheSeamBaseLayoutRef,
   ) {
+    if (this._animationsDisabled) {
+      this._elementRef.nativeElement.classList.add(NO_TRANSITION_CLASS)
+    }
+
     const config: SideNavConfig = {
       ...DEFAULT_SIDE_NAV_CONFIG,
       ...(this._config || {}),
@@ -454,6 +402,10 @@ export class SideNavComponent
   }
 
   private _setMobile(isMobile: boolean): void {
+    if (isMobile !== this.overlay) {
+      this._skipTransitions()
+    }
+
     this.overlay = isMobile
     this._setExpanded(isMobile ? false : this._desktopExpanded)
   }
@@ -468,6 +420,36 @@ export class SideNavComponent
 
   public toggle() {
     this.expanded = !this.expanded
+  }
+
+  /**
+   * Makes the changes in the next render apply without transitions.
+   */
+  private _skipTransitions(): void {
+    if (this._animationsDisabled) {
+      return
+    }
+
+    const host = this._elementRef.nativeElement
+    const skip = ++this._transitionSkips
+    host.classList.add(NO_TRANSITION_CLASS)
+
+    afterNextRender(
+      () =>
+        this._ngZone.runOutsideAngular(() =>
+          requestAnimationFrame(() => {
+            // A newer skip may still be waiting on its render.
+            if (skip !== this._transitionSkips) {
+              return
+            }
+            // Without a reflow, the browser would see the change and the class
+            // removal as one update and run the transition.
+            void host.offsetWidth
+            host.classList.remove(NO_TRANSITION_CLASS)
+          }),
+        ),
+      { injector: this._injector },
+    )
   }
 
   /**
@@ -509,17 +491,17 @@ export class SideNavComponent
     this._sideNav.toggleGroup(item, 'user')
   }
 
-  public animateStart() {
-    if (this.expanded) {
-      this._backdropHidden.next(false)
-    }
-  }
+  /**
+   * @deprecated Not used since the side nav moved to CSS transitions. Will be
+   * removed in the next major version.
+   */
+  public animateStart() {}
 
-  public animateEnd() {
-    if (!this.expanded) {
-      this._backdropHidden.next(true)
-    }
-  }
+  /**
+   * @deprecated Not used since the side nav moved to CSS transitions. Will be
+   * removed in the next major version.
+   */
+  public animateEnd() {}
 
   get expandOriginTransform(): string | null {
     switch (this.expandOrigin) {

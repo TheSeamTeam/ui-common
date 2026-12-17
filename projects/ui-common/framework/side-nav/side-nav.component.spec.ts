@@ -1,4 +1,4 @@
-import { Component } from '@angular/core'
+import { ANIMATION_MODULE_TYPE, Component } from '@angular/core'
 import { fakeAsync } from '@angular/core/testing'
 import { BehaviorSubject, of } from 'rxjs'
 
@@ -296,6 +296,134 @@ describe('SideNavComponent', () => {
 
       expect(spectator.component.isGroupExpanded('p')).toBe(true)
       expect(toggle('Parent')).toHaveAttribute('aria-expanded', 'true')
+    })
+  })
+
+  describe('Display', () => {
+    let isMobile: BehaviorSubject<boolean>
+
+    function create(
+      mobile: boolean,
+      props: Partial<SideNavComponent> = {},
+      providers: any[] = [],
+    ) {
+      isMobile = new BehaviorSubject(mobile)
+      spectator = createComponent({
+        providers: [
+          mockProvider(TheSeamLayoutService, { isMobile$: isMobile }),
+          ...providers,
+        ],
+        props,
+      })
+    }
+
+    const wrapper = () =>
+      spectator.query('.side-nav-inner-wrapper') as HTMLElement
+
+    const hostVar = (name: string) =>
+      (spectator.element as HTMLElement).style.getPropertyValue(name)
+
+    const nextFrames = () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      )
+
+    it('exposes default widths', () => {
+      create(false)
+      expect(hostVar('--seam-side-nav-width')).toBe('260px')
+      expect(hostVar('--seam-side-nav-collapsed-width')).toBe('50px')
+    })
+
+    it('exposes custom widths', () => {
+      create(false, { navWidth: 320, navCollapsedWidth: '4rem' })
+      expect(hostVar('--seam-side-nav-width')).toBe('320px')
+      expect(hostVar('--seam-side-nav-collapsed-width')).toBe('4rem')
+    })
+
+    it('sets the state classes', () => {
+      create(false)
+      expect(wrapper()).toHaveClass('side-nav--expanded')
+      expect(wrapper()).not.toHaveClass('side-nav--overlay')
+
+      spectator.component.collapse()
+      spectator.detectChanges()
+      expect(wrapper()).toHaveClass('side-nav--collapsed')
+      expect(wrapper()).not.toHaveClass('side-nav--expanded')
+
+      isMobile.next(true)
+      spectator.detectChanges()
+      expect(wrapper()).toHaveClass('side-nav--collapsed')
+      expect(wrapper()).toHaveClass('side-nav--overlay')
+    })
+
+    it('only sizes the overlay with the expand inputs', () => {
+      create(true, { expandWidth: '80vw', expandHeight: '90%' })
+      expect(wrapper().style.width).toBe('80vw')
+      expect(wrapper().style.height).toBe('90%')
+      expect(wrapper().style.transform).toBe('translateX(-100%)')
+
+      isMobile.next(false)
+      spectator.detectChanges()
+      expect(wrapper().style.width).toBe('')
+      expect(wrapper().style.height).toBe('')
+      expect(wrapper().style.transform).toBe('')
+    })
+
+    it('hides the backdrop unless the overlay is expanded', () => {
+      create(true)
+      const backdrop = () => spectator.query('.side-nav-backdrop')
+      expect(backdrop()).toHaveClass('side-nav-backdrop-hidden')
+      spectator.component.expand()
+      spectator.detectChanges()
+      expect(backdrop()).not.toHaveClass('side-nav-backdrop-hidden')
+    })
+
+    it('skips transitions only while crossing the breakpoint', async () => {
+      // Spectator disables animations by default.
+      create(false, {}, [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'BrowserAnimations' },
+      ])
+      expect(spectator.element).not.toHaveClass('side-nav--no-transition')
+
+      isMobile.next(true)
+      spectator.detectChanges()
+      expect(spectator.element).toHaveClass('side-nav--no-transition')
+
+      await nextFrames()
+      spectator.detectChanges()
+      expect(spectator.element).not.toHaveClass('side-nav--no-transition')
+
+      spectator.component.expand()
+      spectator.detectChanges()
+      expect(spectator.element).not.toHaveClass('side-nav--no-transition')
+    })
+
+    it('never transitions when animations are disabled', async () => {
+      create(false, {}, [
+        { provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations' },
+      ])
+      expect(spectator.element).toHaveClass('side-nav--no-transition')
+      await nextFrames()
+      spectator.detectChanges()
+      expect(spectator.element).toHaveClass('side-nav--no-transition')
+    })
+
+    it('marks closed groups as collapsed', () => {
+      create(false, {
+        items: [
+          {
+            id: 'g',
+            itemType: 'basic',
+            label: 'G',
+            children: [{ itemType: 'link', label: 'Child', link: '/not' }],
+          },
+        ],
+      })
+      const group = () => spectator.query('.side-nav--group--level-1')
+      expect(group()).toHaveClass('side-nav--group-collapsed')
+      spectator.component.expandGroup('g')
+      spectator.detectChanges()
+      expect(group()).not.toHaveClass('side-nav--group-collapsed')
     })
   })
 

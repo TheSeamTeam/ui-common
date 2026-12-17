@@ -14,11 +14,10 @@ import {
   OnDestroy,
   ViewEncapsulation,
 } from '@angular/core'
-import { animate, state, style, transition, trigger } from '@angular/animations'
 import { CommonModule } from '@angular/common'
 import { RouterModule } from '@angular/router'
 import { A11yModule } from '@angular/cdk/a11y'
-import { BehaviorSubject, map, Observable, Subject, takeUntil } from 'rxjs'
+import { BehaviorSubject, Subject, takeUntil } from 'rxjs'
 
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons'
 
@@ -35,24 +34,11 @@ import {
   SideNavItemMenuItemTooltipConfig,
 } from '../side-nav.models'
 
-const EXPANDED_STATE = 'expanded'
-const COLLAPSED_STATE = 'collapsed'
-
 @Component({
   selector: 'seam-side-nav-item',
   templateUrl: './side-nav-item.component.html',
   styleUrls: ['./side-nav-item.component.scss'],
   exportAs: 'seamSideNavItem',
-  animations: [
-    trigger('childGroupAnim', [
-      state(EXPANDED_STATE, style({ height: '*' })),
-      state(COLLAPSED_STATE, style({ height: 0, visibility: 'hidden' })),
-      transition(
-        `${EXPANDED_STATE} <=> ${COLLAPSED_STATE}`,
-        animate('0.2s ease-in-out'),
-      ),
-    ]),
-  ],
   imports: [
     CommonModule,
     RouterModule,
@@ -201,16 +187,10 @@ export class SideNavItemComponent implements OnDestroy {
     return this.hierLevel
   }
 
-  public readonly childGroupAnimState$: Observable<string>
-
   constructor(
     @Inject(THESEAM_SIDE_NAV_ACCESSOR)
     private readonly _sideNav: SideNavAccessor,
   ) {
-    this.childGroupAnimState$ = this.expanded$.pipe(
-      map((expanded) => (expanded ? EXPANDED_STATE : COLLAPSED_STATE)),
-    )
-
     // The state of the children is set on the item objects, so it can change
     // without changing any of this component's inputs.
     this._sideNav.itemStateChanged$

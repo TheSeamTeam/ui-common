@@ -168,7 +168,25 @@ seam-side-nav-item {
   }
 
   .side-nav--group {
-    will-change: height;
+    overflow: hidden;
+  }
+
+  .side-nav--group-collapsible {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 0.2s ease-in-out,
+      visibility 0.2s;
+
+    &.side-nav--group-collapsed {
+      grid-template-rows: 0fr;
+      visibility: hidden;
+    }
+  }
+
+  .side-nav--group-inner {
+    min-height: 0;
     overflow: hidden;
   }
 
