@@ -9,6 +9,9 @@
     "importHelpers": true,
     "skipLibCheck": true,
     "stripInternal": true,
+    // @InputBoolean() and @InputNumber() define accessors on the prototype, which
+    // native class fields would shadow. Remove once nothing uses those decorators.
+    "useDefineForClassFields": false,
     "types": ["google.maps", "shpjs"],
     "lib": ["dom", "ES2020"],
     "paths": {
