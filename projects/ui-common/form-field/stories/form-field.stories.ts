@@ -403,3 +403,90 @@ export const HelpTemplate: Story = {
     )
   },
 }
+
+export const Checkbox: Story = {
+  decorators: [
+    moduleMetadata({
+      imports: [TheSeamCheckboxComponent],
+    }),
+  ],
+  render: (args) => ({
+    props: {
+      ...args,
+      control: new FormControl(false, Validators.requiredTrue),
+    },
+    template: `
+      <seam-form-field label="Terms" helpText="Read the terms before agreeing.">
+        <seam-checkbox seamInput [formControl]="control" required>I agree</seam-checkbox>
+        <ng-template seamFormFieldError="required">You must agree to the terms.</ng-template>
+      </seam-form-field>
+    `,
+  }),
+  play: async ({ canvasElement, fixture }) => {
+    const formFieldHarness = await getHarness(TheSeamFormFieldHarness, {
+      canvasElement,
+      fixture,
+    })
+    const checkboxHarness = await getHarness(TheSeamCheckboxHarness, {
+      canvasElement,
+      fixture,
+    })
+    const requiredIndicatorHarness = await getHarness(
+      TheSeamFormFieldRequiredIndicatorHarness,
+      { canvasElement, fixture },
+    )
+    await expect(await requiredIndicatorHarness.isIndicatorVisible()).toBe(true)
+    await expect(canvasElement.querySelector('input')).toHaveAttribute(
+      'aria-describedby',
+      await formFieldHarness.getHelpTextId(),
+    )
+
+    await expect(await checkboxHarness.isChecked()).toBe(false)
+    await formFieldHarness.clickLabel()
+    await expect(await checkboxHarness.isChecked()).toBe(true)
+  },
+}
+
+export const CheckboxInvalid: Story = {
+  ...Checkbox,
+  render: (args) => {
+    const control = new FormControl(false, Validators.requiredTrue)
+    control.markAsTouched()
+    return {
+      props: { ...args, control },
+      template: `
+        <seam-form-field helpText="Read the terms before agreeing.">
+          <seam-checkbox seamInput [formControl]="control" required>
+            I agree<seam-form-field-required-indicator class="pl-1"></seam-form-field-required-indicator>
+          </seam-checkbox>
+          <ng-template seamFormFieldError="required">You must agree to the terms.</ng-template>
+        </seam-form-field>
+      `,
+    }
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('input')).toHaveClass('is-invalid')
+    await expect(
+      canvasElement.querySelector('seam-form-field-error-list'),
+    ).toHaveTextContent('You must agree to the terms.')
+  },
+}
+
+export const CheckboxNative: Story = {
+  render: (args) => ({
+    props: {
+      ...args,
+      control: new FormControl(false),
+    },
+    template: `
+      <seam-form-field label="Agree" helpText="Read the terms before agreeing.">
+        <input type="checkbox" seamInput [formControl]="control">
+      </seam-form-field>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('input')).not.toHaveClass(
+      'form-control',
+    )
+  },
+}

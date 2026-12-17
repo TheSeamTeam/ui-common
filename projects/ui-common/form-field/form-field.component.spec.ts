@@ -4,6 +4,8 @@ import { Component, Directive, inject, OnInit } from '@angular/core'
 import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms'
 
+import { TheSeamCheckboxComponent } from '@theseam/ui-common/checkbox'
+
 import { TheSeamFormFieldComponent } from './form-field.component'
 import { TheSeamFormFieldModule } from './form-field.module'
 import {
@@ -34,6 +36,7 @@ class NoErrorPaddingDirective implements OnInit {
     TheSeamFormFieldModule,
     ReactiveFormsModule,
     NoErrorPaddingDirective,
+    TheSeamCheckboxComponent,
   ],
 })
 class HostComponent {
@@ -238,6 +241,68 @@ describe('TheSeamFormFieldComponent', () => {
         </seam-form-field>`)
       expect(query('seam-form-field-error-list')).not.toBeNull()
       expect(query('seam-form-field-error')).toBeNull()
+    })
+  })
+
+  describe('seam-checkbox', () => {
+    const nativeInput = () => query<HTMLInputElement>('seam-checkbox input')
+
+    it('is toggled by clicking the form field label', async () => {
+      render(
+        `<seam-form-field label="Terms"><seam-checkbox seamInput>I agree</seam-checkbox></seam-form-field>`,
+      )
+      expect(query('label.control-label')?.getAttribute('for')).toBe(
+        nativeInput()?.id,
+      )
+      expect(nativeInput()?.checked).toBe(false)
+      await (await getFormField()).clickLabel()
+      expect(nativeInput()?.checked).toBe(true)
+    })
+
+    it('shows the required indicator', async () => {
+      render(
+        `<seam-form-field label="Terms"><seam-checkbox seamInput required>I agree</seam-checkbox></seam-form-field>`,
+      )
+      expect(await (await getIndicator()).isIndicatorVisible()).toBe(true)
+    })
+
+    it('shows the required indicator in the label of the checkbox', async () => {
+      render(
+        `<seam-form-field><seam-checkbox seamInput required>I agree<seam-form-field-required-indicator></seam-form-field-required-indicator></seam-checkbox></seam-form-field>`,
+      )
+      expect(await (await getIndicator()).isIndicatorVisible()).toBe(true)
+    })
+
+    it('describes the native input with the help text', () => {
+      render(
+        `<seam-form-field [helpText]="value"><seam-checkbox seamInput>I agree</seam-checkbox></seam-form-field>`,
+        'Read them first.',
+      )
+      expect(query('.form-text')?.textContent?.trim()).toBe('Read them first.')
+      expect(nativeInput()?.getAttribute('aria-describedby')).toBe(
+        query('.form-text')?.id,
+      )
+      expect(query('seam-checkbox')?.hasAttribute('aria-describedby')).toBe(
+        false,
+      )
+      update(undefined)
+      expect(query('.form-text')).toBeNull()
+      expect(nativeInput()?.hasAttribute('aria-describedby')).toBe(false)
+    })
+
+    it('shows the matching error', () => {
+      render(`
+        <seam-form-field>
+          <seam-checkbox seamInput [formControl]="control">I agree</seam-checkbox>
+          <ng-template seamFormFieldError="required">Required.</ng-template>
+        </seam-form-field>`)
+      host.control.setValidators(Validators.requiredTrue)
+      host.control.updateValueAndValidity()
+      host.control.markAsTouched()
+      fixture.detectChanges()
+      expect(
+        query('seam-form-field-error-list > div')?.textContent?.trim(),
+      ).toBe('Required.')
     })
   })
 })
