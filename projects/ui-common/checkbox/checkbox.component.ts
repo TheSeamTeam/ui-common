@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common'
 import {
   AfterViewInit,
   Attribute,
+  booleanAttribute,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
@@ -24,7 +25,6 @@ import {
   CanDisableCtor,
   HasTabIndex,
   HasTabIndexCtor,
-  InputBoolean,
   mixinDisabled,
   mixinTabIndex,
 } from '@theseam/ui-common/core'
@@ -118,7 +118,7 @@ export class TheSeamCheckboxComponent
   @Input('aria-labelledby') ariaLabelledby?: string | null = null
 
   /** Whether the checkbox is required. */
-  @Input() @InputBoolean() required = false
+  @Input({ transform: booleanAttribute }) required = false
 
   /** Whether the checkbox is checked. */
   @Input()
