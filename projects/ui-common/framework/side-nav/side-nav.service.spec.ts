@@ -15,7 +15,6 @@ class TestPlacholderComponent {}
 describe('TheSeamSideNavService', () => {
   const createService = createServiceFactory({
     service: TheSeamSideNavService,
-    declarations: [TestPlacholderComponent],
     imports: [
       RouterTestingModule.withRoutes([
         {

@@ -1,15 +1,11 @@
 import { Component } from '@angular/core'
 import { fakeAsync } from '@angular/core/testing'
-import { SideNavComponent } from './../side-nav.component'
 
-import {
-  createRoutingFactory,
-  mockProvider,
-  SpectatorRouting,
-} from '@ngneat/spectator/jest'
+import { createRoutingFactory, SpectatorRouting } from '@ngneat/spectator/jest'
 
 import { faAlignLeft } from '@fortawesome/free-solid-svg-icons'
 
+import { THESEAM_SIDE_NAV_ACCESSOR } from '../side-nav-tokens'
 import { TheSeamSideNavModule } from '../side-nav.module'
 import { SideNavItemComponent } from './side-nav-item.component'
 
@@ -22,9 +18,10 @@ describe('SideNavItemComponent', () => {
     component: SideNavItemComponent,
     imports: [TheSeamSideNavModule],
     providers: [
-      mockProvider(SideNavComponent, {
-        overlay: false,
-      }),
+      {
+        provide: THESEAM_SIDE_NAV_ACCESSOR,
+        useValue: { overlay: false, collapse: jest.fn() },
+      },
     ],
     stubsEnabled: false,
     routes: [
