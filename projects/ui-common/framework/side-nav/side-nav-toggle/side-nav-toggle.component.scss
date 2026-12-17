@@ -13,6 +13,12 @@ seam-side-nav-toggle {
   position: relative;
   height: $seam-side-nav-toggle-height;
   width: 100%;
+  // Centers the button in collapsed widths larger than the default. It is the
+  // same while expanded, so the button moves smoothly with the edge.
+  padding-right: max(
+    0px,
+    calc((var(--seam-side-nav-collapsed-width, 50px) - 50px) / 2)
+  );
 
   //
   .side-nav-toggle--content {
