@@ -37,6 +37,19 @@
       </div>
     </ng-container>
   </div>
+  <small
+    *ngIf="hasHelpText"
+    [attr.id]="helpTextId"
+    [style.paddingLeft]="
+      (label || labelTpl) && inline ? _errorPadding : undefined
+    "
+    class="form-text text-muted"
+  >
+    <ng-container *ngIf="helpTextTpl; else helpTextStr">
+      <ng-container *ngTemplateOutlet="helpTextTpl.template"></ng-container>
+    </ng-container>
+    <ng-template #helpTextStr>{{ helpText }}</ng-template>
+  </small>
   <!-- Need `.d-block` to make errors show without input sibling selector -->
   <ng-container *ngIf="contentInput">
     <seam-form-field-error-list
