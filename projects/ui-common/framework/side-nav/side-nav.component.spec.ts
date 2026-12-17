@@ -132,6 +132,31 @@ describe('SideNavComponent', () => {
     })
   })
 
+  describe('Items', () => {
+    it('passes activeNavigatable to top-level items', () => {
+      spectator = createComponent({
+        providers: [
+          mockProvider(TheSeamLayoutService, { isMobile$: of(false) }),
+        ],
+        props: {
+          items: [
+            {
+              itemType: 'link',
+              label: 'A',
+              link: '/foo',
+              activeNavigatable: true,
+            },
+            { itemType: 'link', label: 'B', link: '/not' },
+          ],
+        },
+      })
+
+      const items = spectator.queryAll('seam-side-nav-item')
+      expect(items[0]).toHaveClass('active-clickable')
+      expect(items[1]).not.toHaveClass('active-clickable')
+    })
+  })
+
   describe('Mobile', () => {
     beforeEach(
       () =>
