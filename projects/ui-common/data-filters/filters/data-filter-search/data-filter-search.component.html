@@ -3,7 +3,7 @@
   [class.data-filter-search-has-icon]="iconTpl || icon"
   (click)="inp.focus()"
 >
-  <label [attr.for]="inp.id" class="sr-only">Search filter</label>
+  <label [attr.for]="inp.id()" class="sr-only">Search filter</label>
   <input
     seamInput
     #inp="seamInput"

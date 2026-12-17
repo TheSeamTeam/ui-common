@@ -1,9 +1,11 @@
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common'
 import {
   Component,
   ContentChildren,
   DoCheck,
   HostBinding,
   Input,
+  OnChanges,
   OnDestroy,
   QueryList,
   TemplateRef,
@@ -21,6 +23,7 @@ import {
   startWith,
 } from 'rxjs/operators'
 
+import { FormFieldErrorComponent } from '../form-field-error/form-field-error.component'
 import { FormFieldErrorListItemTplDirective } from './form-field-error-list-item-tpl.directive'
 
 export interface IErrorRecord {
@@ -44,9 +47,11 @@ export interface IErrorRecord {
   selector: 'seam-form-field-error-list',
   templateUrl: './form-field-error-list.component.html',
   styleUrls: ['./form-field-error-list.component.scss'],
-  standalone: false,
+  imports: [AsyncPipe, NgTemplateOutlet, FormFieldErrorComponent],
 })
-export class FormFieldErrorListComponent implements OnDestroy, DoCheck {
+export class FormFieldErrorListComponent
+  implements OnChanges, OnDestroy, DoCheck
+{
   @HostBinding('style.display') get _display() {
     return this.showErrors ? 'block' : 'none'
   }
@@ -241,6 +246,9 @@ export class FormFieldErrorListComponent implements OnDestroy, DoCheck {
   private _errorTpls = new BehaviorSubject<IErrorRecord[]>([])
   private _errorInput = new BehaviorSubject<IErrorRecord[]>([])
 
+  /** Emits when an input that `displayRecords$` reads has changed. */
+  private readonly _inputsChangeSubject = new BehaviorSubject<void>(undefined)
+
   private _showControlErrorsSubject = new BehaviorSubject<boolean>(false)
 
   public displayRecords$: Observable<IErrorRecord[]>
@@ -302,9 +310,12 @@ export class FormFieldErrorListComponent implements OnDestroy, DoCheck {
       )
       .pipe(shareReplay(1))
 
-    this.displayRecords$ = this.errorRecords$
+    this.displayRecords$ = combineLatest([
+      this.errorRecords$,
+      this._inputsChangeSubject,
+    ])
       .pipe(
-        map((records) => {
+        map(([records]) => {
           let resultRecords: IErrorRecord[] = []
 
           if (!this.showErrors) {
@@ -342,6 +353,10 @@ export class FormFieldErrorListComponent implements OnDestroy, DoCheck {
         }),
       )
       .pipe(shareReplay(1))
+  }
+
+  ngOnChanges() {
+    this._inputsChangeSubject.next()
   }
 
   ngOnDestroy() {
@@ -426,12 +441,13 @@ export class FormFieldErrorListComponent implements OnDestroy, DoCheck {
   ): void {
     const errs: IErrorRecord[] = []
     for (const tpl of tplsList) {
-      if (tpl.validatorName !== undefined && tpl.validatorName !== null) {
+      const validatorName = tpl.validatorName()
+      if (validatorName !== undefined && validatorName !== null) {
         errs.push({
-          validatorName: tpl.validatorName,
+          validatorName,
           error: null,
           template: tpl.template,
-          external: !!tpl.external,
+          external: tpl.external(),
         })
       } else {
         // this.errorTpl = tpl.template

@@ -1,9 +1,8 @@
-import { Directive, TemplateRef } from '@angular/core'
+import { Directive, inject, TemplateRef } from '@angular/core'
 
 @Directive({
   selector: '[seamFormFieldLabelTpl]',
-  standalone: false,
 })
 export class FormFieldLabelTplDirective {
-  constructor(public template: TemplateRef<any>) {}
+  readonly template = inject<TemplateRef<any>>(TemplateRef)
 }

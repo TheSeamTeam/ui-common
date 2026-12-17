@@ -1,11 +1,10 @@
-import { Directive, Input, TemplateRef } from '@angular/core'
+import { Directive, inject, input, TemplateRef } from '@angular/core'
 
 @Directive({
   selector: '[seamFormFieldErrorListItem]',
-  standalone: false,
 })
 export class FormFieldErrorListItemDirective {
-  @Input() validatorName: string | undefined | null
+  readonly template = inject<TemplateRef<any>>(TemplateRef)
 
-  constructor(public template: TemplateRef<any>) {}
+  readonly validatorName = input<string | undefined | null>()
 }

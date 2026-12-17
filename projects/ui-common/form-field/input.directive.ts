@@ -1,21 +1,22 @@
-import { BooleanInput, coerceBooleanProperty } from '@angular/cdk/coercion'
+import { addAriaReferencedId, removeAriaReferencedId } from '@angular/cdk/a11y'
 import {
+  booleanAttribute,
+  computed,
   Directive,
   DoCheck,
+  effect,
   ElementRef,
-  HostBinding,
-  Input,
+  inject,
+  input,
   OnChanges,
-  Optional,
-  Self,
+  signal,
   SimpleChanges,
 } from '@angular/core'
-import { FormGroupDirective, NgControl, NgForm } from '@angular/forms'
+import { NgControl } from '@angular/forms'
 import { Subject } from 'rxjs'
 
 import { NgSelectComponent } from '@ng-select/ng-select'
 
-import { InputBoolean } from '@theseam/ui-common/core'
 import { toggleAttribute } from '@theseam/ui-common/utils'
 
 // NOTE: Partially based on mat-input: https://github.com/angular/material2/blob/master/src/lib/input/input.ts
@@ -28,163 +29,155 @@ let nextUniqueId = 0
   selector:
     'input[seamInput], textarea[seamInput], ng-select[seamInput], seam-tel-input[seamInput], quill-editor[seamInput], seam-google-maps[seamInput], seam-rich-text[seamInput]',
   exportAs: 'seamInput',
-  standalone: false,
+  host: {
+    '[class.form-control]': '_isFormControl',
+    '[class.form-control-sm]': '_isFormControlSmall()',
+    '[class.is-invalid]': '_isInvalid',
+    '[attr.id]': '_attrId()',
+  },
 })
 export class InputDirective implements DoCheck, OnChanges {
-  static ngAcceptInputType_required: BooleanInput
-  static ngAcceptInputType_disabled: BooleanInput
-  static ngAcceptInputType_readonly: BooleanInput
+  readonly _elementRef =
+    inject<
+      ElementRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+    >(ElementRef)
+  readonly ngControl = inject(NgControl, { optional: true, self: true })
+  // 3rd party support
+  private readonly _ngSelect = inject(NgSelectComponent, {
+    optional: true,
+    self: true,
+  })
 
-  protected _uid = `lib-input-${nextUniqueId++}`
+  protected readonly _uid = `lib-input-${nextUniqueId++}`
 
   // TODO: Remove this being added to all seamInput elements or break this
   // directive up. Some elements in our app already have worked around this
   // class being there, so some refactoring will be required before removal.
-  @HostBinding('class.form-control') _isFormControl = true
-  @HostBinding('class.form-control-sm') get _isFormControlSmall() {
-    return this._isFormControl && this.seamInputSize === 'sm'
-  }
-  @HostBinding('class.is-invalid') get _isInvalid() {
-    return (
-      this.ngControl &&
-      this.ngControl.invalid &&
+  /** @ignore */
+  readonly _isFormControl = this._shouldHaveFormControlCssClass()
+
+  /** @ignore */
+  readonly _isFormControlSmall = computed(
+    () => this._isFormControl && this.seamInputSize() === 'sm',
+  )
+
+  /** @ignore */
+  get _isInvalid(): boolean {
+    return !!(
+      this.ngControl?.invalid &&
       (this.ngControl.dirty || this.ngControl.touched)
     )
   }
 
-  @HostBinding('attr.id') get _attrId() {
-    return this._isNgSelect() ? undefined : this.id
-  }
-  @HostBinding('attr.placeholder') get _attrPlaceholder() {
-    return this.placeholder
-  }
-  @HostBinding('attr.aria-describedby') ariaDescribedBy: string | undefined
+  /** @ignore */
+  readonly _attrId = computed(() =>
+    this._isNgSelect() ? undefined : this.id(),
+  )
 
-  @Input() seamInputSize: 'sm' | 'normal' = 'normal'
+  /** Id of an element to add to the `aria-describedby` attribute. */
+  readonly ariaDescribedBy = signal<string | undefined>(undefined)
 
-  @Input()
-  get id(): string | undefined | null {
-    return this._id
-  }
-  set id(value: string | undefined | null) {
-    this._id = value || this._uid
-  }
-  protected _id: string | undefined | null
+  readonly seamInputSize = input<'sm' | 'normal'>('normal')
+
+  /** A unique id will be generated if not provided. */
+  readonly id = input(this._uid, {
+    transform: (value: string | undefined | null) => value || this._uid,
+  })
 
   /** Input type of the element. */
-  @Input()
-  get type(): string | undefined | null {
-    return this._type
-  }
-  set type(value: string | undefined | null) {
-    this._type = value || 'text'
-    // this._validateType()
+  readonly type = input('text', {
+    transform: (value: string | undefined | null) => value || 'text',
+  })
 
-    // When using Angular inputs, developers are no longer able to set the properties on the native
-    // input element. To ensure that bindings for `type` work, we need to sync the setter
-    // with the native property. Textarea elements don't support the type property or attribute.
-    if (
-      !this._isTextarea() &&
-      !this._isNgSelect() /* && getSupportedInputTypes().has(this._type) */
-    ) {
-      ;(this._elementRef.nativeElement as HTMLInputElement).type = this._type
-    }
-  }
-  protected _type: string | undefined | null = 'text'
+  readonly placeholder = input<string | undefined | null>()
 
-  @Input() placeholder: string | undefined | null
+  readonly required = input(false, { transform: booleanAttribute })
 
-  @Input() @InputBoolean() required = false
+  /**
+   * The value of the `disabled` input. Use `disabled` for the actual state,
+   * because a form control takes precedence over the input.
+   */
+  readonly disabledInput = input(false, {
+    // eslint-disable-next-line @angular-eslint/no-input-rename
+    alias: 'disabled',
+    transform: booleanAttribute,
+  })
 
-  @Input()
+  /**
+   * Whether the element is disabled.
+   *
+   * Not a signal, because the disabled state of a form control isn't one.
+   */
   get disabled(): boolean {
-    if (this.ngControl && this.ngControl.disabled !== null) {
-      return this.ngControl.disabled
-    }
-    return this._disabled
+    return this.ngControl?.disabled ?? this.disabledInput()
   }
-  set disabled(value: boolean) {
-    this._disabled = coerceBooleanProperty(value)
 
-    // Browsers may not fire the blur event if the input is disabled too quickly.
-    // Reset from here to ensure that the element doesn't become stuck.
-    if (this.focused) {
-      this.focused = false
-      this.stateChanges.next()
-    }
-  }
-  protected _disabled = false
+  /** Whether the element is readonly. */
+  readonly readonly = input(false, { transform: booleanAttribute })
 
   focused = false
 
   readonly stateChanges: Subject<void> = new Subject<void>()
 
-  // @Input()
-  // get value(): string { return this._inputValueAccessor.value; }
-  // set value(value: string) {
-  //   if (value !== this.value) {
-  //     this._inputValueAccessor.value = value;
-  //     this.stateChanges.next();
-  //   }
-  // }
-
-  /** Whether the element is readonly. */
-  @Input() @InputBoolean() readonly = false
-
-  private readonly _requiredChange = new Subject<boolean>()
-  private readonly _disabledChange = new Subject<boolean>()
-  private readonly _readonlyChange = new Subject<boolean>()
-
-  public readonly requiredChange = this._requiredChange.asObservable()
-  public readonly disabledChange = this._disabledChange.asObservable()
-  public readonly readonlyChange = this._readonlyChange.asObservable()
-
-  constructor(
-    public _elementRef: ElementRef<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >,
-    @Optional() @Self() public ngControl: NgControl,
-    @Optional() private _parentForm: NgForm,
-    @Optional() private _parentFormGroup: FormGroupDirective,
-    // 3rd party support
-    @Optional() private _ngSelect: NgSelectComponent,
-  ) {
-    // Force setter to be called in case id was not specified.
-    // eslint-disable-next-line no-self-assign
-    this.id = this.id
-
-    if (!this._shouldHaveFormControlCssClass()) {
-      this._isFormControl = false
-    }
+  constructor() {
+    // Added to the attribute, instead of bound to it, to keep ids that are
+    // already there.
+    effect((onCleanup) => {
+      const id = this.ariaDescribedBy()
+      if (id) {
+        const element = this._elementRef.nativeElement
+        addAriaReferencedId(element, 'aria-describedby', id)
+        onCleanup(() => removeAriaReferencedId(element, 'aria-describedby', id))
+      }
+    })
   }
 
+  // The attributes set here are only touched when the input is used, so that
+  // something like `[attr.placeholder]` still works on the element.
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes.required) {
-      this._requiredChange.next(this.required)
+    const element = this._elementRef.nativeElement
+
+    // Textarea elements don't support the type property or attribute.
+    if (changes['type'] && !this._isTextarea() && !this._isNgSelect()) {
+      ;(element as HTMLInputElement).type = this.type()
     }
-    if (changes.disabled) {
-      this._disabledChange.next(this.disabled)
+
+    if (changes['placeholder']) {
+      const placeholder = this.placeholder()
+      if (placeholder === undefined || placeholder === null) {
+        element.removeAttribute('placeholder')
+      } else {
+        element.setAttribute('placeholder', placeholder)
+      }
     }
-    if (changes.readonly) {
-      this._readonlyChange.next(this.readonly)
+
+    if (changes['readonly'] && !this._isNgSelect()) {
+      toggleAttribute(element, 'readonly', this.readonly())
+    }
+
+    // Browsers may not fire the blur event if the input is disabled too quickly.
+    // Reset from here to ensure that the element doesn't become stuck.
+    if (changes['disabledInput'] && this.focused) {
+      this.focused = false
+      this.stateChanges.next()
     }
   }
 
   ngDoCheck() {
+    const element = this._elementRef.nativeElement
     if (this._isNgSelect()) {
-      // this._ngSelect.labelForId = this.id // No longer possible, do to inputs being signals.
-      // More flaky and less performant than old way of just using the input, but should still work.
-      if (this._ngSelect.labelForId() === null) {
-        const inputElement =
-          this._elementRef.nativeElement.querySelector('.ng-input > input')
+      // `labelForId` is an input signal, so it can't be set from here. Setting
+      // the id of the inner input is more flaky, but should still work.
+      if (this._ngSelect?.labelForId() === null) {
+        const inputElement = element.querySelector('.ng-input > input')
         if (inputElement) {
-          inputElement.id = this.id || ''
+          inputElement.id = this.id()
         }
       }
-      this._ngSelect.setDisabledState(this.disabled)
+      this._ngSelect?.setDisabledState(this.disabled)
     } else {
-      toggleAttribute(this._elementRef.nativeElement, 'required', this.required)
-      toggleAttribute(this._elementRef.nativeElement, 'disabled', this.disabled)
+      toggleAttribute(element, 'required', this.required())
+      toggleAttribute(element, 'disabled', this.disabled)
     }
   }
 
@@ -253,11 +246,6 @@ export class InputDirective implements DoCheck, OnChanges {
   }
 
   setValue(value: any) {
-    if (this.ngControl) {
-      const control = this.ngControl.control
-      if (control) {
-        control.setValue(value)
-      }
-    }
+    this.ngControl?.control?.setValue(value)
   }
 }
