@@ -1,8 +1,20 @@
 import { InjectionToken } from '@angular/core'
+import type { Observable } from 'rxjs'
+
+import type { ISideNavItem } from './side-nav.models'
 
 export interface SideNavAccessor {
   overlay: boolean
   collapse(): void
+  /**
+   * Toggles an item's group, as a user action. When missing, an item toggles
+   * only itself.
+   */
+  userToggleGroup?(item: ISideNavItem): void
+  /**
+   * Emits when the state of any item changes.
+   */
+  itemStateChanged$?: Observable<unknown>
 }
 
 export const THESEAM_SIDE_NAV_ACCESSOR = new InjectionToken<SideNavAccessor>(

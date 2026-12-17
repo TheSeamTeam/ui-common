@@ -1,7 +1,7 @@
 import {
   animate,
   animateChild,
-  group,
+  group as animationGroup,
   query,
   state,
   style,
@@ -53,6 +53,7 @@ import { BaseLayoutSideBarFooterDirective } from '../base-layout/directives/base
 import { BaseLayoutSideBarHeaderDirective } from '../base-layout/directives/base-layout-side-bar-header.directive'
 import {
   DEFAULT_SIDE_NAV_CONFIG,
+  SideNavAccessor,
   SideNavConfig,
   THESEAM_SIDE_NAV_ACCESSOR,
   THESEAM_SIDE_NAV_CONFIG,
@@ -60,6 +61,8 @@ import {
 import {
   ISideNavItem,
   SideNavItemMenuItemTooltipConfig,
+  TheSeamSideNavGroupExpandedChange,
+  TheSeamSideNavGroupRef,
 } from './side-nav.models'
 import { TheSeamSideNavService } from './side-nav.service'
 import { SideNavToggleComponent } from './side-nav-toggle/side-nav-toggle.component'
@@ -118,7 +121,7 @@ export function sideNavExpandStateChangeFn(fromState: string, toState: string) {
 
     trigger('sideNavAnim', [
       transition(sideNavExpandStateChangeFn, [
-        group([
+        animationGroup([
           query('@sideNavBackdrop', animateChild(), { optional: true }),
           query('@sideNavExpand', animateChild(), { optional: true }),
         ]),
@@ -213,7 +216,7 @@ export function sideNavExpandStateChangeFn(fromState: string, toState: string) {
   standalone: true,
 })
 export class SideNavComponent
-  implements OnInit, OnDestroy, TheSeamBaseLayoutNav
+  implements OnInit, OnDestroy, TheSeamBaseLayoutNav, SideNavAccessor
 {
   static ngAcceptInputType_hasHeaderToggle: BooleanInput
 
@@ -303,6 +306,16 @@ export class SideNavComponent
 
   @Output() toggleExpand = new EventEmitter<boolean>()
 
+  /**
+   * Emits when a displayed group is expanded or collapsed. Doesn't emit for the
+   * state groups have when `items` is set.
+   */
+  @Output() groupExpandedChange =
+    new EventEmitter<TheSeamSideNavGroupExpandedChange>()
+
+  /** @ignore */
+  public readonly itemStateChanged$: Observable<unknown>
+
   public readonly isMobile$: Observable<boolean>
   public readonly sideNavExpandedState$: Observable<string>
   public _backdropHidden = new BehaviorSubject<boolean>(true)
@@ -336,6 +349,8 @@ export class SideNavComponent
       ...DEFAULT_SIDE_NAV_CONFIG,
       ...(this._config || {}),
     }
+
+    this.itemStateChanged$ = this._sideNav.itemChanged
 
     this.items$ = this._items.asObservable().pipe(
       map((items) =>
@@ -396,6 +411,10 @@ export class SideNavComponent
       .pipe(takeUntil(this._ngUnsubscribe))
       .subscribe((isMobile) => this._setMobile(isMobile))
 
+    this._sideNav.groupExpandedChange
+      .pipe(takeUntil(this._ngUnsubscribe))
+      .subscribe((change) => this.groupExpandedChange.emit(change))
+
     this.sideNavExpandedState$
       .pipe(takeUntil(this._ngUnsubscribe))
       .subscribe((v) => (this._sideNavExpand = v))
@@ -449,6 +468,45 @@ export class SideNavComponent
 
   public toggle() {
     this.expanded = !this.expanded
+  }
+
+  /**
+   * Expands an item's group. Doesn't affect its parent or child groups.
+   *
+   * @param group The item or its `id`.
+   */
+  public expandGroup(group: TheSeamSideNavGroupRef): void {
+    this._sideNav.setGroupExpanded(group, true, 'app')
+  }
+
+  /**
+   * Collapses an item's group. Doesn't affect its parent or child groups.
+   *
+   * @param group The item or its `id`.
+   */
+  public collapseGroup(group: TheSeamSideNavGroupRef): void {
+    this._sideNav.setGroupExpanded(group, false, 'app')
+  }
+
+  /**
+   * Toggles an item's group. Doesn't affect its parent or child groups.
+   *
+   * @param group The item or its `id`.
+   */
+  public toggleGroup(group: TheSeamSideNavGroupRef): void {
+    this._sideNav.toggleGroup(group, 'app')
+  }
+
+  /**
+   * @param group The item or its `id`.
+   */
+  public isGroupExpanded(group: TheSeamSideNavGroupRef): boolean {
+    return this._sideNav.isGroupExpanded(group)
+  }
+
+  /** @ignore */
+  public userToggleGroup(item: ISideNavItem): void {
+    this._sideNav.toggleGroup(item, 'user')
   }
 
   public animateStart() {

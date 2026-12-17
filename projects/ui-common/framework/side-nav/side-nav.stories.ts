@@ -13,8 +13,10 @@ import { provideLocationMocks } from '@angular/common/testing'
 import { faBuilding, faCompass } from '@fortawesome/free-regular-svg-icons'
 import { faSignature } from '@fortawesome/free-solid-svg-icons'
 import { provideStoryInitialUrl } from '@marklb/storybook-angular-initial-url'
+import { expect, waitFor, within } from 'storybook/test'
 
 import { SideNavComponent } from './side-nav.component'
+import { ISideNavItem } from './side-nav.models'
 import { TheSeamSideNavModule } from './side-nav.module'
 
 @Component({ template: `Url: {{ router.url }}` })
@@ -419,4 +421,87 @@ export const Collapsed: Story = {
       </div>
     `,
   }),
+}
+
+/** The toggle of the group with the given label. */
+function getGroupToggle(canvasElement: HTMLElement, label: string) {
+  const groupToggle = Array.from(
+    canvasElement.querySelectorAll<HTMLElement>(
+      'seam-side-nav-item button[aria-expanded]',
+    ),
+  ).find((button) => button.textContent?.includes(label))
+  if (!groupToggle) {
+    throw Error(`Group '${label}' not found.`)
+  }
+  return groupToggle
+}
+
+const GROUP_ITEMS: ISideNavItem[] = [
+  {
+    itemType: 'link',
+    label: 'Home',
+    icon: faBuilding,
+    link: 'example1',
+  },
+  {
+    id: 'reports',
+    itemType: 'basic',
+    label: 'Reports',
+    icon: faSignature,
+    children: [
+      { itemType: 'link', label: 'Daily', link: 'example2/example1.1' },
+      { itemType: 'link', label: 'Weekly', link: 'example2/example1.2' },
+    ],
+  },
+  {
+    id: 'settings',
+    itemType: 'basic',
+    label: 'Settings',
+    icon: faCompass,
+    children: [
+      { itemType: 'link', label: 'Profile', link: 'example3/example1.1' },
+    ],
+  },
+]
+
+/**
+ * Item groups can be controlled with `expandGroup`, `collapseGroup` and
+ * `toggleGroup`, using an item or its `id`. `groupExpandedChange` emits when a
+ * group changes, with what caused it.
+ */
+export const ControlGroups: Story = {
+  render: () => ({
+    applicationConfig: {
+      providers: [provideStoryInitialUrl('/example1')],
+    },
+    props: { items: GROUP_ITEMS, lastChange: 'none' },
+    template: `
+      <div class="d-flex flex-row vh-100">
+        <seam-side-nav
+          #nav
+          [items]="items"
+          (groupExpandedChange)="lastChange = $event.item.id + ' ' + ($event.expanded ? 'expanded' : 'collapsed') + ' by ' + $event.source"
+        ></seam-side-nav>
+
+        <div class="p-4">
+          <button type="button" (click)="nav.toggleGroup('reports')">Toggle Reports</button>
+          <p>Last change: <span data-testid="last-change">{{ lastChange }}</span></p>
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const groupToggle = getGroupToggle(canvasElement, 'Reports')
+    await expect(groupToggle).toHaveAttribute('aria-expanded', 'false')
+
+    canvas.getByText('Toggle Reports').click()
+
+    await waitFor(() =>
+      expect(groupToggle).toHaveAttribute('aria-expanded', 'true'),
+    )
+    await expect(canvas.getByTestId('last-change')).toHaveTextContent(
+      'reports expanded by app',
+    )
+  },
 }

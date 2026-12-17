@@ -17,6 +17,10 @@ import {
 } from './../base-layout/index'
 import { SideNavComponent } from './side-nav.component'
 import { TheSeamSideNavModule } from './side-nav.module'
+import {
+  ISideNavItem,
+  TheSeamSideNavGroupExpandedChange,
+} from './side-nav.models'
 
 @Component({ template: `` })
 class TestPlacholderComponent {}
@@ -218,6 +222,80 @@ describe('SideNavComponent', () => {
       const items = spectator.queryAll('seam-side-nav-item')
       expect(items[0]).toHaveClass('active-clickable')
       expect(items[1]).not.toHaveClass('active-clickable')
+    })
+  })
+
+  describe('Groups', () => {
+    const nestedItems = (): ISideNavItem[] => [
+      {
+        id: 'p',
+        itemType: 'basic',
+        label: 'Parent',
+        children: [
+          {
+            id: 'n',
+            itemType: 'basic',
+            label: 'Nested',
+            children: [{ itemType: 'link', label: 'Leaf', link: '/not' }],
+          },
+        ],
+      },
+    ]
+
+    const toggle = (label: string) =>
+      spectator
+        .queryAll<HTMLButtonElement>('button[aria-expanded]')
+        .find((b) => b.textContent?.includes(label)) as HTMLButtonElement
+
+    function create(items: ISideNavItem[] | null) {
+      spectator = createComponent({
+        providers: [
+          mockProvider(TheSeamLayoutService, { isMobile$: of(false) }),
+        ],
+        props: { items: items as any },
+      })
+    }
+
+    it('updates a nested group changed from code while its parent is unchanged', () => {
+      create(nestedItems())
+      spectator.component.expandGroup('p')
+      spectator.detectChanges()
+      expect(toggle('Nested')).toHaveAttribute('aria-expanded', 'false')
+
+      spectator.component.expandGroup('n')
+      spectator.detectChanges()
+      expect(toggle('Nested')).toHaveAttribute('aria-expanded', 'true')
+
+      spectator.component.collapseGroup('n')
+      spectator.detectChanges()
+      expect(toggle('Nested')).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('toggles a group on click and reports the user as the source', () => {
+      create(nestedItems())
+      const changes: TheSeamSideNavGroupExpandedChange[] = []
+      spectator.component.groupExpandedChange.subscribe((c) => changes.push(c))
+
+      spectator.click(toggle('Parent'))
+      expect(toggle('Parent')).toHaveAttribute('aria-expanded', 'true')
+      spectator.component.toggleGroup('p')
+
+      expect(changes.map((c) => [c.expanded, c.source])).toEqual([
+        [true, 'user'],
+        [false, 'app'],
+      ])
+    })
+
+    it('accepts null items, then items, then replaced items', () => {
+      create(null)
+      expect(spectator.queryAll('seam-side-nav-item').length).toBe(0)
+
+      spectator.setInput('items', nestedItems())
+      spectator.component.expandGroup('p')
+      spectator.setInput('items', nestedItems())
+
+      expect(spectator.component.isGroupExpanded('p')).toBe(true)
+      expect(toggle('Parent')).toHaveAttribute('aria-expanded', 'true')
     })
   })
 

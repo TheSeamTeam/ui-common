@@ -5,8 +5,10 @@ import {
 } from '@angular/cdk/coercion'
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   HostBinding,
+  inject,
   Inject,
   Input,
   OnDestroy,
@@ -16,7 +18,7 @@ import { animate, state, style, transition, trigger } from '@angular/animations'
 import { CommonModule } from '@angular/common'
 import { RouterModule } from '@angular/router'
 import { A11yModule } from '@angular/cdk/a11y'
-import { BehaviorSubject, map, Observable, Subject } from 'rxjs'
+import { BehaviorSubject, map, Observable, Subject, takeUntil } from 'rxjs'
 
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons'
 
@@ -68,11 +70,19 @@ export class SideNavItemComponent implements OnDestroy {
   static ngAcceptInputType_compact: BooleanInput
   static ngAcceptInputType_active: BooleanInput
 
+  private readonly _cdr = inject(ChangeDetectorRef)
+
   private readonly _ngUnsubscribe = new Subject<void>()
 
   readonly faAngleLeft = faAngleLeft
 
   readonly _linkHistoryState = { seamReload: true, triggeredByNavBar: true }
+
+  /**
+   * The nav item being displayed. When set, the side nav manages whether its
+   * children are expanded.
+   */
+  @Input() item: ISideNavItem | undefined | null
 
   @Input() itemType:
     | 'divider'
@@ -200,6 +210,12 @@ export class SideNavItemComponent implements OnDestroy {
     this.childGroupAnimState$ = this.expanded$.pipe(
       map((expanded) => (expanded ? EXPANDED_STATE : COLLAPSED_STATE)),
     )
+
+    // The state of the children is set on the item objects, so it can change
+    // without changing any of this component's inputs.
+    this._sideNav.itemStateChanged$
+      ?.pipe(takeUntil(this._ngUnsubscribe))
+      .subscribe(() => this._cdr.markForCheck())
   }
 
   ngOnDestroy() {
@@ -212,6 +228,11 @@ export class SideNavItemComponent implements OnDestroy {
   }
 
   public toggleChildren(): void {
+    if (this.item && this._sideNav.userToggleGroup) {
+      this._sideNav.userToggleGroup(this.item)
+      return
+    }
+
     this.expanded = !this.expanded
   }
 

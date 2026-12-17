@@ -7,6 +7,7 @@ import { faAlignLeft } from '@fortawesome/free-solid-svg-icons'
 
 import { THESEAM_SIDE_NAV_ACCESSOR } from '../side-nav-tokens'
 import { TheSeamSideNavModule } from '../side-nav.module'
+import { ISideNavItem } from '../side-nav.models'
 import { SideNavItemComponent } from './side-nav-item.component'
 
 @Component({ template: `` })
@@ -40,6 +41,38 @@ describe('SideNavItemComponent', () => {
         ],
       },
     ],
+  })
+
+  describe('Toggling children', () => {
+    const item: ISideNavItem = {
+      itemType: 'basic',
+      label: 'Test',
+      children: [{ itemType: 'link', label: 'Child', link: '/foo' }],
+    }
+
+    it('toggles local state when used without a nav item', () => {
+      spectator = createComponent({
+        props: { itemType: 'basic', label: 'Test', children: item.children },
+      })
+      spectator.component.toggleChildren()
+      expect(spectator.component.expanded).toBe(true)
+    })
+
+    it('asks the nav to toggle when it has an item', () => {
+      const userToggleGroup = jest.fn()
+      spectator = createComponent({
+        providers: [
+          {
+            provide: THESEAM_SIDE_NAV_ACCESSOR,
+            useValue: { overlay: false, collapse: jest.fn(), userToggleGroup },
+          },
+        ],
+        props: { item, itemType: 'basic', children: item.children },
+      })
+      spectator.component.toggleChildren()
+      expect(userToggleGroup).toHaveBeenCalledWith(item)
+      expect(spectator.component.expanded).toBe(false)
+    })
   })
 
   describe('Basic', () => {

@@ -35,6 +35,7 @@
           *ngFor="let item of items$ | async"
           [compact]="!(expanded$ | async)"
           [isMobile]="isMobile$ | async"
+          [item]="item"
           [itemType]="$any(item)?.itemType"
           [icon]="$any(item)?.icon"
           [label]="$any(item)?.label"
