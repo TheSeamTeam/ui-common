@@ -35,7 +35,6 @@ import {
   shareReplay,
   switchMap,
   takeUntil,
-  tap,
 } from 'rxjs/operators'
 
 import { faBars } from '@fortawesome/free-solid-svg-icons'
@@ -253,16 +252,15 @@ export class SideNavComponent
     return this._expanded.value
   }
   set expanded(value: boolean) {
-    const expanded = coerceBooleanProperty(value)
-    const emit = expanded !== this.expanded
-    this._expanded.next(expanded)
-
-    if (emit) {
-      this.toggleExpand.emit(coerceBooleanProperty(value))
-    }
+    this._setExpanded(coerceBooleanProperty(value))
   }
   private _expanded = new BehaviorSubject<boolean>(true)
   public readonly expanded$ = this._expanded.asObservable()
+
+  /**
+   * The last expanded state while not an overlay. Restored when leaving mobile.
+   */
+  private _desktopExpanded = true
 
   @Input() expandOrigin: 'left' | 'right' | 'top' | 'bottom' = 'left'
 
@@ -349,9 +347,7 @@ export class SideNavComponent
       shareReplay({ bufferSize: 1, refCount: true }),
     )
 
-    this.isMobile$ = this._layout.isMobile$.pipe(
-      tap((isMobile) => (isMobile ? this.collapse() : this.expand())),
-    )
+    this.isMobile$ = this._layout.isMobile$.pipe(distinctUntilChanged())
 
     this.sideNavExpandedState$ = combineLatest([
       this.expanded$,
@@ -398,7 +394,7 @@ export class SideNavComponent
 
     this.isMobile$
       .pipe(takeUntil(this._ngUnsubscribe))
-      .subscribe((b) => (this.overlay = b))
+      .subscribe((isMobile) => this._setMobile(isMobile))
 
     this.sideNavExpandedState$
       .pipe(takeUntil(this._ngUnsubscribe))
@@ -425,6 +421,22 @@ export class SideNavComponent
     if (this._baseLayoutRef) {
       this._baseLayoutRef.unregisterNav(this)
     }
+  }
+
+  private _setExpanded(expanded: boolean): void {
+    if (!this.overlay) {
+      this._desktopExpanded = expanded
+    }
+
+    if (expanded !== this.expanded) {
+      this._expanded.next(expanded)
+      this.toggleExpand.emit(expanded)
+    }
+  }
+
+  private _setMobile(isMobile: boolean): void {
+    this.overlay = isMobile
+    this._setExpanded(isMobile ? false : this._desktopExpanded)
   }
 
   public expand() {

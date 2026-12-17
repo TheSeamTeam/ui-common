@@ -1,6 +1,6 @@
 import { Component } from '@angular/core'
 import { fakeAsync } from '@angular/core/testing'
-import { of } from 'rxjs'
+import { BehaviorSubject, of } from 'rxjs'
 
 import {
   createRoutingFactory,
@@ -129,6 +129,70 @@ describe('SideNavComponent', () => {
 
     it('should be expanded initially', () => {
       expect(spectator.component.expanded).toBe(true)
+    })
+  })
+
+  describe('Expansion', () => {
+    let isMobile: BehaviorSubject<boolean>
+
+    function create(mobile: boolean, expanded?: boolean) {
+      isMobile = new BehaviorSubject(mobile)
+      spectator = createComponent({
+        providers: [
+          mockProvider(TheSeamLayoutService, { isMobile$: isMobile }),
+        ],
+        props: expanded === undefined ? {} : { expanded },
+      })
+    }
+
+    it('respects expanded=false on desktop load', () => {
+      create(false, false)
+      expect(spectator.component.expanded).toBe(false)
+    })
+
+    it('starts collapsed on mobile even when expanded', () => {
+      create(true, true)
+      expect(spectator.component.expanded).toBe(false)
+    })
+
+    it('restores a collapsed desktop nav after mobile', () => {
+      create(false)
+      spectator.component.collapse()
+      isMobile.next(true)
+      isMobile.next(false)
+      expect(spectator.component.expanded).toBe(false)
+    })
+
+    it('restores an expanded desktop nav after mobile', () => {
+      create(false)
+      isMobile.next(true)
+      expect(spectator.component.expanded).toBe(false)
+      isMobile.next(false)
+      expect(spectator.component.expanded).toBe(true)
+    })
+
+    it('keeps the desktop value when expanded on mobile', () => {
+      create(false)
+      spectator.component.collapse()
+      isMobile.next(true)
+      spectator.component.expand()
+      expect(spectator.component.expanded).toBe(true)
+      isMobile.next(false)
+      expect(spectator.component.expanded).toBe(false)
+    })
+
+    it('restores the expanded input when the first load was on mobile', () => {
+      create(true, true)
+      isMobile.next(false)
+      expect(spectator.component.expanded).toBe(true)
+    })
+
+    it('emits toggleExpand once per breakpoint change', () => {
+      create(false)
+      const emitted: boolean[] = []
+      spectator.component.toggleExpand.subscribe((v) => emitted.push(v))
+      isMobile.next(true)
+      expect(emitted).toEqual([false])
     })
   })
 
