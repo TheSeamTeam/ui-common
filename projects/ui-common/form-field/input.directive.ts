@@ -17,6 +17,7 @@ import { Subject } from 'rxjs'
 
 import { NgSelectComponent } from '@ng-select/ng-select'
 
+import { TheSeamCheckboxComponent } from '@theseam/ui-common/checkbox'
 import { toggleAttribute } from '@theseam/ui-common/utils'
 
 // NOTE: Partially based on mat-input: https://github.com/angular/material2/blob/master/src/lib/input/input.ts
@@ -27,7 +28,7 @@ let nextUniqueId = 0
   // TODO: Consider removing restriction and instead adding a dev warning. A few
   // inputs in the app need to be changed for this first.
   selector:
-    'input[seamInput], textarea[seamInput], ng-select[seamInput], seam-tel-input[seamInput], quill-editor[seamInput], seam-google-maps[seamInput], seam-rich-text[seamInput]',
+    'input[seamInput], textarea[seamInput], ng-select[seamInput], seam-checkbox[seamInput], seam-tel-input[seamInput], quill-editor[seamInput], seam-google-maps[seamInput], seam-rich-text[seamInput]',
   exportAs: 'seamInput',
   host: {
     '[class.form-control]': '_isFormControl',
@@ -44,6 +45,10 @@ export class InputDirective implements DoCheck, OnChanges {
   readonly ngControl = inject(NgControl, { optional: true, self: true })
   // 3rd party support
   private readonly _ngSelect = inject(NgSelectComponent, {
+    optional: true,
+    self: true,
+  })
+  private readonly _checkbox = inject(TheSeamCheckboxComponent, {
     optional: true,
     self: true,
   })
@@ -71,7 +76,7 @@ export class InputDirective implements DoCheck, OnChanges {
 
   /** @ignore */
   readonly _attrId = computed(() =>
-    this._isNgSelect() ? undefined : this.id(),
+    this._isNgSelect() || this._isSeamCheckbox() ? undefined : this.id(),
   )
 
   /** Id of an element to add to the `aria-describedby` attribute. */
@@ -125,7 +130,7 @@ export class InputDirective implements DoCheck, OnChanges {
     effect((onCleanup) => {
       const id = this.ariaDescribedBy()
       if (id) {
-        const element = this._elementRef.nativeElement
+        const element = this._getControlElement()
         addAriaReferencedId(element, 'aria-describedby', id)
         onCleanup(() => removeAriaReferencedId(element, 'aria-describedby', id))
       }
@@ -138,7 +143,12 @@ export class InputDirective implements DoCheck, OnChanges {
     const element = this._elementRef.nativeElement
 
     // Textarea elements don't support the type property or attribute.
-    if (changes['type'] && !this._isTextarea() && !this._isNgSelect()) {
+    if (
+      changes['type'] &&
+      !this._isTextarea() &&
+      !this._isNgSelect() &&
+      !this._isSeamCheckbox()
+    ) {
       ;(element as HTMLInputElement).type = this.type()
     }
 
@@ -151,7 +161,8 @@ export class InputDirective implements DoCheck, OnChanges {
       }
     }
 
-    if (changes['readonly'] && !this._isNgSelect()) {
+    // Checkboxes don't support readonly.
+    if (changes['readonly'] && !this._isNgSelect() && !this._isSeamCheckbox()) {
       toggleAttribute(element, 'readonly', this.readonly())
     }
 
@@ -175,6 +186,12 @@ export class InputDirective implements DoCheck, OnChanges {
         }
       }
       this._ngSelect?.setDisabledState(this.disabled)
+    } else if (this._checkbox) {
+      // The checkbox has its own `required` and `disabled` inputs, but would
+      // generate a different id than the one the form field's label uses.
+      this._checkbox.id = this.id()
+      // Bootstrap styles the native input's invalid state, not the host's.
+      this._getControlElement().classList.toggle('is-invalid', this._isInvalid)
     } else {
       toggleAttribute(element, 'required', this.required())
       toggleAttribute(element, 'disabled', this.disabled)
@@ -185,6 +202,7 @@ export class InputDirective implements DoCheck, OnChanges {
   protected _shouldHaveFormControlCssClass() {
     return (
       !this._isSeamCheckbox() &&
+      !this._isCheckboxInput() &&
       !this._isRadioInput() &&
       !this._isTelInput() &&
       !this._isQuillEditor() &&
@@ -206,6 +224,14 @@ export class InputDirective implements DoCheck, OnChanges {
   protected _isSeamCheckbox() {
     return (
       this._elementRef.nativeElement.nodeName.toLowerCase() === 'seam-checkbox'
+    )
+  }
+
+  /** Determines if the component host is a native checkbox input. */
+  protected _isCheckboxInput() {
+    return (
+      this._elementRef.nativeElement.nodeName.toLowerCase() === 'input' &&
+      this._elementRef.nativeElement.type.toLowerCase() === 'checkbox'
     )
   }
 
@@ -235,14 +261,22 @@ export class InputDirective implements DoCheck, OnChanges {
     )
   }
 
+  /** The focusable element, which is inside the host of a seam-checkbox. */
+  private _getControlElement(): HTMLElement {
+    return (
+      this._checkbox?._inputElement?.nativeElement ??
+      this._elementRef.nativeElement
+    )
+  }
+
   /** Focuses the input. */
   focus(): void {
-    this._elementRef.nativeElement.focus()
+    this._getControlElement().focus()
   }
 
   /** Unfocuses the input. */
   blur(): void {
-    this._elementRef.nativeElement.blur()
+    this._getControlElement().blur()
   }
 
   setValue(value: any) {
