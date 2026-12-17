@@ -13,12 +13,28 @@ import { provideLocationMocks } from '@angular/common/testing'
 import { faBuilding, faCompass } from '@fortawesome/free-regular-svg-icons'
 import { faSignature } from '@fortawesome/free-solid-svg-icons'
 import { provideStoryInitialUrl } from '@marklb/storybook-angular-initial-url'
+import { of } from 'rxjs'
 import { expect, waitFor, within } from 'storybook/test'
+
+import type { TheSeamPreferencesAccessor } from '@theseam/ui-common/services'
 
 import { SideNavComponent } from './side-nav.component'
 import { ISideNavItem } from './side-nav.models'
 import { TheSeamSideNavModule } from './side-nav.module'
 import { recordRootIconPositions } from './side-nav-story-helpers'
+import { THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR } from './side-nav-tokens'
+
+const localStorageAccessor: TheSeamPreferencesAccessor = {
+  get: (name) => of(localStorage.getItem(name) ?? ''),
+  update: (name, value) => {
+    localStorage.setItem(name, value)
+    return of(value)
+  },
+  delete: (name) => {
+    localStorage.removeItem(name)
+    return of(true)
+  },
+}
 
 @Component({ template: `Url: {{ router.url }}` })
 class StoryRoutePlacholderComponent {
@@ -585,5 +601,57 @@ export const CustomWidths: Story = {
     await waitFor(() => expect(width()).toBeCloseTo(320, 0))
 
     await expectRootIconsNotToMove(canvasElement, 23)
+  },
+}
+
+/**
+ * With a `THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR` and a `preferencesKey`, the
+ * expanded state of the side nav and its groups is saved. Reload to see it
+ * restored. Use `persistState` to save only one of them.
+ */
+export const Persisted: Story = {
+  render: () => ({
+    applicationConfig: {
+      providers: [
+        provideStoryInitialUrl('/example1'),
+        {
+          provide: THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR,
+          useValue: localStorageAccessor,
+        },
+      ],
+    },
+    props: { items: GROUP_ITEMS },
+    template: `
+      <div class="d-flex flex-row vh-100">
+        <seam-side-nav
+          [items]="items"
+          preferencesKey="story-side-nav"
+        ></seam-side-nav>
+
+        <div class="p-4">
+          <router-outlet></router-outlet>
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    // The group may have been restored from an earlier visit.
+    const groupToggle = getGroupToggle(canvasElement, 'Reports')
+    if (groupToggle.getAttribute('aria-expanded') === 'true') {
+      groupToggle.click()
+      await waitFor(() =>
+        expect(groupToggle).toHaveAttribute('aria-expanded', 'false'),
+      )
+    }
+
+    groupToggle.click()
+
+    await waitFor(() =>
+      expect(groupToggle).toHaveAttribute('aria-expanded', 'true'),
+    )
+    const stored = JSON.parse(localStorage.getItem('story-side-nav') ?? '{}')
+    await expect(stored.groups).toEqual(
+      expect.objectContaining({ reports: true }),
+    )
   },
 }

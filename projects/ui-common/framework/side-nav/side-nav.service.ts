@@ -229,7 +229,7 @@ export class TheSeamSideNavService {
   }
 
   private _getGroupState(item: ISideNavItem): GroupState {
-    const id = this._getOwnedId(item)
+    const id = this.getGroupId(item)
     let state =
       id !== undefined
         ? this._groupStatesById.get(id)
@@ -250,7 +250,7 @@ export class TheSeamSideNavService {
   /**
    * The item's `id`, unless an earlier item is already using it.
    */
-  private _getOwnedId(item: ISideNavItem): string | undefined {
+  public getGroupId(item: ISideNavItem): string | undefined {
     const id = canHaveChildren(item) ? item.id : undefined
     return id !== undefined && this._groupsById.get(id) === item
       ? id

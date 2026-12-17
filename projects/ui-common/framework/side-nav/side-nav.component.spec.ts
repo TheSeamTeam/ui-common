@@ -1,6 +1,7 @@
 import { ANIMATION_MODULE_TYPE, Component } from '@angular/core'
-import { fakeAsync } from '@angular/core/testing'
-import { BehaviorSubject, of } from 'rxjs'
+import { fakeAsync, TestBed } from '@angular/core/testing'
+import { provideRouter } from '@angular/router'
+import { BehaviorSubject, Observable, of, Subject } from 'rxjs'
 
 import {
   createRoutingFactory,
@@ -16,6 +17,11 @@ import {
   THESEAM_BASE_LAYOUT_REF,
 } from './../base-layout/index'
 import { SideNavComponent } from './side-nav.component'
+import {
+  SideNavConfig,
+  THESEAM_SIDE_NAV_CONFIG,
+  THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR,
+} from './side-nav-tokens'
 import { TheSeamSideNavModule } from './side-nav.module'
 import {
   ISideNavItem,
@@ -427,6 +433,222 @@ describe('SideNavComponent', () => {
     })
   })
 
+  describe('Persistence', () => {
+    let isMobile: BehaviorSubject<boolean>
+    let stored: string
+    let get: jest.Mock<Observable<string>>
+
+    const saved = () => JSON.parse(stored)
+
+    const items = (): ISideNavItem[] => [
+      {
+        id: 'g',
+        itemType: 'basic',
+        label: 'G',
+        children: [{ itemType: 'link', label: 'Child', link: '/foo' }],
+      },
+      {
+        id: 'h',
+        itemType: 'basic',
+        label: 'H',
+        children: [{ itemType: 'link', label: 'Child', link: '/not' }],
+      },
+      {
+        itemType: 'basic',
+        label: 'No id',
+        children: [{ itemType: 'link', label: 'Child', link: '/not' }],
+      },
+    ]
+
+    function create(
+      value: unknown,
+      options: {
+        mobile?: boolean
+        props?: Partial<SideNavComponent>
+        config?: SideNavConfig
+        load?: Observable<string>
+      } = {},
+    ) {
+      isMobile = new BehaviorSubject(options.mobile ?? false)
+      stored = JSON.stringify(value)
+      get = jest.fn(() => options.load ?? of(stored))
+      spectator = createComponent({
+        providers: [
+          mockProvider(TheSeamLayoutService, { isMobile$: isMobile }),
+          { provide: ANIMATION_MODULE_TYPE, useValue: 'BrowserAnimations' },
+          {
+            provide: THESEAM_SIDE_NAV_CONFIG,
+            useValue: options.config ?? null,
+          },
+          {
+            provide: THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR,
+            useValue: {
+              get,
+              update: (_: string, v: string) => of((stored = v)),
+              delete: () => of(true),
+            },
+          },
+        ],
+        props: { items: items(), preferencesKey: 'k', ...options.props },
+      })
+    }
+
+    it('restores the nav and groups', () => {
+      create(
+        { version: 1, navExpanded: false, groups: { g: true } },
+        { props: { expanded: true } },
+      )
+      expect(get).toHaveBeenCalledWith('k')
+      expect(spectator.component.expanded).toBe(false)
+      expect(spectator.component.isGroupExpanded('g')).toBe(true)
+      expect(spectator.component.isGroupExpanded('h')).toBe(false)
+    })
+
+    it('restores after a late load without animating', async () => {
+      const load = new Subject<string>()
+      create({}, { load })
+      const changes: TheSeamSideNavGroupExpandedChange[] = []
+      spectator.component.groupExpandedChange.subscribe((c) => changes.push(c))
+      expect(spectator.element).not.toHaveClass('side-nav--no-transition')
+
+      load.next('{"version":1,"navExpanded":false,"groups":{"g":true}}')
+      spectator.detectChanges()
+      expect(spectator.component.expanded).toBe(false)
+      expect(spectator.component.isGroupExpanded('g')).toBe(true)
+      expect(spectator.element).toHaveClass('side-nav--no-transition')
+
+      await Promise.resolve()
+      expect(changes.map((c) => c.source)).toEqual(['preferences'])
+    })
+
+    it('saves user and app choices', () => {
+      create({ version: 1 })
+      spectator.component.toggle()
+      spectator.component.expandGroup('g')
+      spectator.click(
+        spectator
+          .queryAll('button[aria-expanded]')
+          .find((b) => b.textContent?.includes('H')) as HTMLElement,
+      )
+      expect(saved()).toEqual({
+        version: 1,
+        navExpanded: false,
+        groups: { g: true, h: true },
+      })
+    })
+
+    it('does not save the expanded input, route changes or groups without an id', async () => {
+      create({ version: 1 })
+      spectator.setInput('expanded', false)
+      spectator.component.expandGroup(spectator.component.items[2])
+      await spectator.router.navigateByUrl('/foo')
+      expect(spectator.component.isGroupExpanded('g')).toBe(true)
+      expect(saved()).toEqual({ version: 1 })
+    })
+
+    it('does not save a group whose id belongs to an earlier item', () => {
+      jest.spyOn(console, 'warn').mockImplementation()
+      const [first] = items()
+      const [second] = items()
+      create({ version: 1 }, { props: { items: [first, second] } })
+      spectator.component.expandGroup(second)
+      expect(saved()).toEqual({ version: 1 })
+      jest.restoreAllMocks()
+    })
+
+    it('does not save nav expansion on mobile, but saves groups', () => {
+      create({ version: 1 }, { mobile: true })
+      spectator.component.toggle()
+      spectator.component.expandGroup('g')
+      expect(saved()).toEqual({ version: 1, groups: { g: true } })
+    })
+
+    it('applies saved nav expansion when returning from mobile', () => {
+      create(
+        { version: 1, navExpanded: false },
+        { mobile: true, props: { expanded: true } },
+      )
+      expect(spectator.component.expanded).toBe(false)
+      isMobile.next(false)
+      expect(spectator.component.expanded).toBe(false)
+    })
+
+    it("reads and writes only the nav with persistState 'nav'", () => {
+      create(
+        { version: 1, navExpanded: false, groups: { g: true } },
+        { props: { persistState: 'nav' } },
+      )
+      expect(spectator.component.expanded).toBe(false)
+      expect(spectator.component.isGroupExpanded('g')).toBe(false)
+
+      spectator.component.expandGroup('h')
+      spectator.component.toggle()
+      expect(saved()).toEqual({
+        version: 1,
+        navExpanded: true,
+        groups: { g: true },
+      })
+    })
+
+    it("reads and writes only groups with persistState 'groups'", () => {
+      create(
+        { version: 1, navExpanded: false, groups: { g: true } },
+        { props: { persistState: 'groups' } },
+      )
+      expect(spectator.component.expanded).toBe(true)
+      expect(spectator.component.isGroupExpanded('g')).toBe(true)
+
+      spectator.component.toggle()
+      spectator.component.toggle()
+      spectator.component.expandGroup('h')
+      expect(saved()).toEqual({
+        version: 1,
+        navExpanded: false,
+        groups: { g: true, h: true },
+      })
+    })
+
+    it('uses persistState from the config', () => {
+      create(
+        { version: 1, navExpanded: false, groups: { g: true } },
+        { config: { activeNavigatable: false, persistState: 'groups' } },
+      )
+      expect(spectator.component.expanded).toBe(true)
+      expect(spectator.component.isGroupExpanded('g')).toBe(true)
+    })
+
+    it('uses the persistState input over the config', () => {
+      create(
+        { version: 1, navExpanded: false, groups: { g: true } },
+        {
+          config: { activeNavigatable: false, persistState: 'groups' },
+          props: { persistState: 'nav' },
+        },
+      )
+      expect(spectator.component.expanded).toBe(false)
+      expect(spectator.component.isGroupExpanded('g')).toBe(false)
+    })
+
+    it('loads again when the key changes, and stops when it is removed', () => {
+      create({ version: 1 })
+      stored = '{"version":1,"groups":{"h":true}}'
+      spectator.setInput('preferencesKey', 'k2')
+      expect(get).toHaveBeenLastCalledWith('k2')
+      expect(spectator.component.isGroupExpanded('h')).toBe(true)
+
+      spectator.setInput('preferencesKey', null)
+      spectator.component.toggle()
+      expect(saved()).toEqual({ version: 1, groups: { h: true } })
+    })
+
+    it('does nothing without a preferencesKey', () => {
+      create({ version: 1 }, { props: { preferencesKey: undefined } })
+      spectator.component.toggle()
+      expect(get).not.toHaveBeenCalled()
+      expect(saved()).toEqual({ version: 1 })
+    })
+  })
+
   describe('Mobile', () => {
     beforeEach(
       () =>
@@ -442,5 +664,61 @@ describe('SideNavComponent', () => {
     it('should be collapsed initially', () => {
       expect(spectator.component.expanded).toBe(false)
     })
+  })
+})
+
+@Component({
+  template: `
+    <seam-side-nav
+      preferencesKey="k"
+      [expanded]="open"
+      (toggleExpand)="open = $event"
+      (groupExpandedChange)="lastGroup = $event.item"
+      [items]="items"
+    ></seam-side-nav>
+    {{ open }} {{ lastGroup?.id }}
+  `,
+  imports: [SideNavComponent],
+})
+class PersistedHostComponent {
+  open = true
+  lastGroup: any
+  items: ISideNavItem[] = [
+    {
+      id: 'g',
+      itemType: 'basic',
+      label: 'G',
+      children: [{ itemType: 'link', label: 'Child', link: '/not' }],
+    },
+  ]
+}
+
+describe('SideNavComponent restoring state bound by its parent', () => {
+  it('does not change the parent during its change detection', async () => {
+    TestBed.configureTestingModule({
+      imports: [PersistedHostComponent],
+      providers: [
+        provideRouter([]),
+        mockProvider(TheSeamLayoutService, { isMobile$: of(false) }),
+        {
+          provide: THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR,
+          useValue: {
+            get: () =>
+              of('{"version":1,"navExpanded":false,"groups":{"g":true}}'),
+            update: (_: string, v: string) => of(v),
+            delete: () => of(true),
+          },
+        },
+      ],
+    })
+    const fixture = TestBed.createComponent(PersistedHostComponent)
+    expect(() => fixture.detectChanges()).not.toThrow()
+
+    await fixture.whenStable()
+    fixture.detectChanges()
+    expect(fixture.componentInstance.open).toBe(false)
+    expect(
+      fixture.nativeElement.querySelector('.side-nav--collapsed'),
+    ).not.toBeNull()
   })
 })

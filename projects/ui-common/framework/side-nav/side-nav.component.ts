@@ -24,7 +24,13 @@ import {
 } from '@angular/core'
 import { CommonModule } from '@angular/common'
 import { A11yModule } from '@angular/cdk/a11y'
-import { BehaviorSubject, combineLatest, Observable, Subject } from 'rxjs'
+import {
+  BehaviorSubject,
+  combineLatest,
+  EMPTY,
+  Observable,
+  Subject,
+} from 'rxjs'
 import {
   distinctUntilChanged,
   map,
@@ -53,6 +59,7 @@ import {
   SideNavConfig,
   THESEAM_SIDE_NAV_ACCESSOR,
   THESEAM_SIDE_NAV_CONFIG,
+  TheSeamSideNavPersistState,
 } from './side-nav-tokens'
 import {
   ISideNavItem,
@@ -60,6 +67,8 @@ import {
   TheSeamSideNavGroupExpandedChange,
   TheSeamSideNavGroupRef,
 } from './side-nav.models'
+import { TheSeamSideNavPreferences } from './side-nav-preferences'
+import { SideNavPreferencesService } from './side-nav-preferences.service'
 import { TheSeamSideNavService } from './side-nav.service'
 import { SideNavToggleComponent } from './side-nav-toggle/side-nav-toggle.component'
 import { SideNavItemComponent } from './side-nav-item/side-nav-item.component'
@@ -100,6 +109,7 @@ export function sideNavExpandStateChangeFn(fromState: string, toState: string) {
   styleUrls: ['./side-nav.component.scss'],
   providers: [
     TheSeamSideNavService,
+    SideNavPreferencesService,
     {
       provide: THESEAM_SIDE_NAV_ACCESSOR,
       useExisting: SideNavComponent,
@@ -124,6 +134,7 @@ export class SideNavComponent
 
   private readonly _elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
   private readonly _injector = inject(Injector)
+  private readonly _preferences = inject(SideNavPreferencesService)
   private readonly _ngZone = inject(NgZone)
   private readonly _animationsDisabled =
     inject(ANIMATION_MODULE_TYPE, { optional: true }) === 'NoopAnimations'
@@ -225,6 +236,29 @@ export class SideNavComponent
   }
   private _overlay = new BehaviorSubject<boolean>(false)
   public readonly overlay$ = this._overlay.asObservable()
+
+  /**
+   * Saves the expanded state of the side nav and its item groups under this key,
+   * using the provided `THESEAM_SIDE_NAV_PREFERENCES_ACCESSOR`. Only groups with
+   * an `id` are saved.
+   */
+  @Input()
+  get preferencesKey(): string | undefined | null {
+    return this._preferencesKey.value
+  }
+  set preferencesKey(value: string | undefined | null) {
+    this._preferencesKey.next(value)
+  }
+  private readonly _preferencesKey = new BehaviorSubject<
+    string | undefined | null
+  >(undefined)
+
+  /**
+   * Which expanded states are saved, when `preferencesKey` is set.
+   *
+   * Default: 'both', unless set in `THESEAM_SIDE_NAV_CONFIG`.
+   */
+  @Input() persistState: TheSeamSideNavPersistState | undefined | null
 
   private _menuItemTooltipConfig: SideNavItemMenuItemTooltipConfig = {
     placement: 'right',
@@ -361,7 +395,34 @@ export class SideNavComponent
 
     this._sideNav.groupExpandedChange
       .pipe(takeUntil(this._ngUnsubscribe))
-      .subscribe((change) => this.groupExpandedChange.emit(change))
+      .subscribe((change) => {
+        if (change.source === 'preferences') {
+          // See `_restore`.
+          queueMicrotask(() => this.groupExpandedChange.emit(change))
+        } else {
+          this.groupExpandedChange.emit(change)
+        }
+      })
+
+    this._sideNav.groupChosen
+      .pipe(takeUntil(this._ngUnsubscribe))
+      .subscribe(({ item, expanded }) => {
+        const id = this._sideNav.getGroupId(item)
+        if (id !== undefined && this._persists('groups')) {
+          this._preferences.saveGroupExpanded(id, expanded)
+        }
+      })
+
+    this._preferencesKey
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((key) => {
+          this._preferences.disconnect()
+          return key ? this._preferences.connect(key) : EMPTY
+        }),
+        takeUntil(this._ngUnsubscribe),
+      )
+      .subscribe((preferences) => this._restore(preferences))
 
     this.sideNavExpandedState$
       .pipe(takeUntil(this._ngUnsubscribe))
@@ -401,6 +462,43 @@ export class SideNavComponent
     }
   }
 
+  /**
+   * Sets the expanded state as an explicit choice, which is saved.
+   */
+  private _chooseExpanded(expanded: boolean): void {
+    this._setExpanded(expanded)
+    // Mobile collapses on its own, so its state isn't worth remembering.
+    if (!this.overlay && this._persists('nav')) {
+      this._preferences.saveNavExpanded(expanded)
+    }
+  }
+
+  private _persists(state: 'nav' | 'groups'): boolean {
+    const persistState =
+      this.persistState ?? this._config?.persistState ?? 'both'
+    return persistState === 'both' || persistState === state
+  }
+
+  /**
+   * An accessor can respond synchronously, while the parent is being checked, so
+   * outputs emit in a microtask to avoid changing the parent during its check.
+   */
+  private _restore({ navExpanded, groups }: TheSeamSideNavPreferences): void {
+    this._skipTransitions()
+
+    if (navExpanded !== undefined && this._persists('nav')) {
+      this._desktopExpanded = navExpanded
+      if (!this.overlay && navExpanded !== this.expanded) {
+        this._expanded.next(navExpanded)
+        queueMicrotask(() => this.toggleExpand.emit(navExpanded))
+      }
+    }
+
+    if (groups && this._persists('groups')) {
+      this._sideNav.restoreGroups(groups)
+    }
+  }
+
   private _setMobile(isMobile: boolean): void {
     if (isMobile !== this.overlay) {
       this._skipTransitions()
@@ -411,15 +509,15 @@ export class SideNavComponent
   }
 
   public expand() {
-    this.expanded = true
+    this._chooseExpanded(true)
   }
 
   public collapse() {
-    this.expanded = false
+    this._chooseExpanded(false)
   }
 
   public toggle() {
-    this.expanded = !this.expanded
+    this._chooseExpanded(!this.expanded)
   }
 
   /**
