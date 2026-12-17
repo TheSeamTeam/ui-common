@@ -101,9 +101,14 @@ seam-side-nav-item {
   .nav-link {
     color: $seam-side-nav-item-color;
     padding-right: 2px;
+    // Centers the icon in the collapsed width. This must be the same whether the
+    // side nav is collapsed or expanded, or the icons shift when it changes.
+    padding-left: max(
+      0px,
+      calc((var(--seam-side-nav-collapsed-width, 50px) - 26px) / 2)
+    );
     &__compact {
       padding-right: 0;
-      padding-left: 12px;
     }
     &:last-child {
       padding-right: 8px;

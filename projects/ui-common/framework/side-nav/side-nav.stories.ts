@@ -18,10 +18,58 @@ import { expect, waitFor, within } from 'storybook/test'
 import { SideNavComponent } from './side-nav.component'
 import { ISideNavItem } from './side-nav.models'
 import { TheSeamSideNavModule } from './side-nav.module'
+import { recordRootIconPositions } from './side-nav-story-helpers'
 
 @Component({ template: `Url: {{ router.url }}` })
 class StoryRoutePlacholderComponent {
   constructor(public router: Router) {}
+}
+
+function getNavElement(canvasElement: HTMLElement): HTMLElement {
+  return canvasElement.querySelector('.side-nav-inner-wrapper') as HTMLElement
+}
+
+function clickNavToggle(canvasElement: HTMLElement): void {
+  canvasElement.querySelector<HTMLElement>('.side-nav-toggle--btn')?.click()
+}
+
+/** The toggle of the group with the given label. */
+function getGroupToggle(canvasElement: HTMLElement, label: string) {
+  const groupToggle = Array.from(
+    canvasElement.querySelectorAll<HTMLElement>(
+      'seam-side-nav-item button[aria-expanded]',
+    ),
+  ).find((button) => button.textContent?.includes(label))
+  if (!groupToggle) {
+    throw Error(`Group '${label}' not found.`)
+  }
+  return groupToggle
+}
+
+/** Collapses and expands the side nav, expecting root icons to stay in place. */
+async function expectRootIconsNotToMove(
+  canvasElement: HTMLElement,
+  expectedX: number,
+) {
+  for (const state of ['collapsed', 'expanded']) {
+    const icons = await recordRootIconPositions(canvasElement, () =>
+      clickNavToggle(canvasElement),
+    )
+    await expect(
+      getNavElement(canvasElement).classList.contains(`side-nav--${state}`),
+    ).toBe(true)
+    await expect(icons.length).toBeGreaterThan(0)
+    await expect(Math.abs(icons[0][0].x - expectedX)).toBeLessThan(0.5)
+
+    const maxShift = Math.max(
+      ...icons.flatMap((positions) =>
+        positions.map(({ x, y }) =>
+          Math.max(Math.abs(x - positions[0].x), Math.abs(y - positions[0].y)),
+        ),
+      ),
+    )
+    await expect(maxShift).toBeLessThan(0.5)
+  }
 }
 
 const meta: Meta<SideNavComponent> = {
@@ -247,6 +295,9 @@ export const Basic: Story = {
       </div>
     `,
   }),
+  play: async ({ canvasElement }) => {
+    await expectRootIconsNotToMove(canvasElement, 12)
+  },
 }
 
 export const Collapsed: Story = {
@@ -423,27 +474,6 @@ export const Collapsed: Story = {
   }),
 }
 
-function getNavElement(canvasElement: HTMLElement): HTMLElement {
-  return canvasElement.querySelector('.side-nav-inner-wrapper') as HTMLElement
-}
-
-function clickNavToggle(canvasElement: HTMLElement): void {
-  canvasElement.querySelector<HTMLElement>('.side-nav-toggle--btn')?.click()
-}
-
-/** The toggle of the group with the given label. */
-function getGroupToggle(canvasElement: HTMLElement, label: string) {
-  const groupToggle = Array.from(
-    canvasElement.querySelectorAll<HTMLElement>(
-      'seam-side-nav-item button[aria-expanded]',
-    ),
-  ).find((button) => button.textContent?.includes(label))
-  if (!groupToggle) {
-    throw Error(`Group '${label}' not found.`)
-  }
-  return groupToggle
-}
-
 const GROUP_ITEMS: ISideNavItem[] = [
   {
     itemType: 'link',
@@ -545,8 +575,15 @@ export const CustomWidths: Story = {
 
     clickNavToggle(canvasElement)
     await waitFor(() => expect(width()).toBeCloseTo(72, 0))
+    const toggleRect = canvasElement
+      .querySelector('.side-nav-toggle--btn')!
+      .getBoundingClientRect()
+    const toggleCenter = toggleRect.x + toggleRect.width / 2
+    await expect(Math.abs(toggleCenter - 36)).toBeLessThan(1)
 
     clickNavToggle(canvasElement)
     await waitFor(() => expect(width()).toBeCloseTo(320, 0))
+
+    await expectRootIconsNotToMove(canvasElement, 23)
   },
 }
