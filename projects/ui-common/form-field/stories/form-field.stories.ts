@@ -77,6 +77,10 @@ export const Simple: Story = {
       fixture,
     })
     await expect(await formFieldHarness.getLabel()).toBe('Example')
+    await expect(await formFieldHarness.getHelpText()).toBeNull()
+    await expect(canvasElement.querySelector('input')).not.toHaveAttribute(
+      'aria-describedby',
+    )
   },
 }
 
@@ -342,12 +346,28 @@ export const HelpText: Story = {
       control: new FormControl(''),
     },
     template: `
-      <seam-form-field helpText="Anim elit fugiat consectetur qui ullamco nulla sunt veniam reprehenderit dolor non sint adipisicing laborum.">
+      <seam-form-field label="Example" helpText="Anim elit fugiat consectetur qui ullamco nulla sunt veniam reprehenderit dolor non sint adipisicing laborum.">
         <input seamInput [formControl]="control" required>
         <ng-template seamFormFieldError="required">Valid is required.</ng-template>
       </seam-form-field>
     `,
   }),
+  play: async ({ canvasElement, fixture }) => {
+    const formFieldHarness = await getHarness(TheSeamFormFieldHarness, {
+      canvasElement,
+      fixture,
+    })
+    await expect(await formFieldHarness.getHelpText()).toBe(
+      'Anim elit fugiat consectetur qui ullamco nulla sunt veniam reprehenderit dolor non sint adipisicing laborum.',
+    )
+
+    const helpTextId = await formFieldHarness.getHelpTextId()
+    await expect(helpTextId).toBeTruthy()
+    await expect(canvasElement.querySelector('input')).toHaveAttribute(
+      'aria-describedby',
+      helpTextId,
+    )
+  },
 }
 
 export const HelpTemplate: Story = {
@@ -357,7 +377,7 @@ export const HelpTemplate: Story = {
       control: new FormControl(''),
     },
     template: `
-      <seam-form-field>
+      <seam-form-field label="Example">
         <input seamInput [formControl]="control" required>
         <ng-template seamFormFieldHelpText>
           Et esse fugiat officia nostrud eu non excepteur ullamco magna esse aliqua fugiat fugiat.
@@ -366,4 +386,20 @@ export const HelpTemplate: Story = {
       </seam-form-field>
     `,
   }),
+  play: async ({ canvasElement, fixture }) => {
+    const formFieldHarness = await getHarness(TheSeamFormFieldHarness, {
+      canvasElement,
+      fixture,
+    })
+    await expect(await formFieldHarness.getHelpText()).toBe(
+      'Et esse fugiat officia nostrud eu non excepteur ullamco magna esse aliqua fugiat fugiat.',
+    )
+
+    const helpTextId = await formFieldHarness.getHelpTextId()
+    await expect(helpTextId).toBeTruthy()
+    await expect(canvasElement.querySelector('input')).toHaveAttribute(
+      'aria-describedby',
+      helpTextId,
+    )
+  },
 }

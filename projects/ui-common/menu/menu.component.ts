@@ -205,6 +205,8 @@ export class MenuComponent
 
   /** Handle a keyboard event from the menu, delegating to the appropriate action. */
   _handleKeydown(event: KeyboardEvent) {
+    this._sortItems()
+
     const keyCode = event.keyCode
     const manager = this._keyManager
 
@@ -250,6 +252,7 @@ export class MenuComponent
    * @param origin Action from which the focus originated. Used to set the correct styling.
    */
   focusFirstItem(origin: FocusOrigin = 'program'): void {
+    this._sortItems()
     this._keyManager?.setFocusOrigin(origin).setFirstItemActive()
   }
 
@@ -281,6 +284,31 @@ export class MenuComponent
     if (this._items.indexOf(item) > -1) {
       this._items.splice(index, 1)
       this._itemChanges.next(this._items)
+    }
+  }
+
+  /**
+   * Sorts the items by their position on the page.
+   *
+   * Items register in creation order, which puts items inside control flow after the
+   * static ones. This can't be done in `addItem`, because an item isn't in the DOM yet
+   * when it registers, so it is done right before the order is used.
+   */
+  private _sortItems(): void {
+    // Sorted in place, because the key manager holds a reference to this array.
+    this._items.sort((a, b) => {
+      const position = a
+        ._getHostElement()
+        .compareDocumentPosition(b._getHostElement())
+      // eslint-disable-next-line no-bitwise
+      return position & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    })
+
+    // The key manager tracks the active item by index and can't detect changes to a
+    // plain array. `updateActiveItem` corrects the index without moving focus.
+    const activeItem = this._keyManager?.activeItem
+    if (activeItem && this._items.includes(activeItem)) {
+      this._keyManager?.updateActiveItem(activeItem)
     }
   }
 

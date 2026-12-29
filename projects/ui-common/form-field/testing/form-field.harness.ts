@@ -15,6 +15,7 @@ export class TheSeamFormFieldHarness extends ComponentHarness {
   static hostSelector = 'seam-form-field'
 
   private readonly _label = this.locatorFor('label')
+  private readonly _helpText = this.locatorForOptional('.form-text')
   // private readonly _input = this.locatorFor('input')
 
   /** Creates a `HarnessPredicate` used to locate a particular `TheSeamFormFieldHarness`. */
@@ -37,6 +38,16 @@ export class TheSeamFormFieldHarness extends ComponentHarness {
 
   public async clickLabel(): Promise<void> {
     await (await this._label()).click()
+  }
+
+  /** Gets the help text, or `null` if the field does not have any. */
+  public async getHelpText(): Promise<string | null> {
+    return (await this._helpText())?.text() ?? null
+  }
+
+  /** Gets the `id` of the help text element, or `null` if there is none. */
+  public async getHelpTextId(): Promise<string | null> {
+    return (await this._helpText())?.getAttribute('id') ?? null
   }
 
   // public async getName(): Promise<string | null> {

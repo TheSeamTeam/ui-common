@@ -54,6 +54,7 @@ export default {
     '**/tooltip/**/*.spec.ts',
     '**/tabbed/**/*.spec.ts',
     '**/layout/**/*.spec.ts',
+    '**/menu/**/*.spec.ts',
     '**/datatable-alterations-display/**/*.spec.ts',
     '**/route-transitions/**/*.spec.ts',
     '**/progress/**/*.spec.ts',
@@ -61,6 +62,7 @@ export default {
     '**/signature-input/**/*.spec.ts',
     '**/file-input/**/*.spec.ts',
     '**/guide/**/*.spec.ts',
+    '**/framework/dashboard/dashboard-widgets/**/*.spec.ts',
     '**/modal/modal-ref.spec.ts',
   ],
   moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {

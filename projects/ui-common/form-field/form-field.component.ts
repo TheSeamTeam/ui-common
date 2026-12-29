@@ -72,6 +72,10 @@ export class TheSeamFormFieldComponent implements OnInit, OnDestroy {
   /** @ignore */
   protected _helpTextUid = `seam-help-text-${nextLabelUniqueId++}`
 
+  private readonly _helpTextIdSubject = new BehaviorSubject<string>(
+    this._helpTextUid,
+  )
+
   /** @ignore */
   public _errorPadding = '0px'
 
@@ -142,18 +146,16 @@ export class TheSeamFormFieldComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * `id` attribute to add to the label element. This should not be needed in
+   * `id` attribute to add to the help text element. This should not be needed in
    * most situations, because a unique id will be generated if not provided.
    */
   @Input()
   get helpTextId(): string | undefined | null {
-    return this._helpTextId
+    return this._helpTextIdSubject.value
   }
   set helpTextId(value: string | undefined | null) {
-    this._helpTextId = value || this._helpTextUid
+    this._helpTextIdSubject.next(value || this._helpTextUid)
   }
-  /** @ignore */
-  protected _helpTextId: string | undefined | null
 
   /** @ignore */
   @ContentChild(FormFieldHelpTextDirective, { static: true })
@@ -266,12 +268,13 @@ export class TheSeamFormFieldComponent implements OnInit, OnDestroy {
           combineLatest([
             this._helpTextStrSubject,
             this._helpTextTplSubject,
+            this._helpTextIdSubject,
           ]).pipe(
-            map(() => this.hasHelpText),
+            map(([, , id]) => (this.hasHelpText ? id : undefined)),
             distinctUntilChanged(),
-            tap(() => {
+            tap((describedBy) => {
               if (contentInput) {
-                contentInput.ariaDescribedBy = this._helpTextId || undefined
+                contentInput.ariaDescribedBy = describedBy
               }
             }),
           ),
