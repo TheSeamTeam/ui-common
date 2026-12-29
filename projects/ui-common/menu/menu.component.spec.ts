@@ -8,7 +8,6 @@ import {
 } from '@angular/core/testing'
 import { provideNoopAnimations } from '@angular/platform-browser/animations'
 
-import { MenuItemComponent } from './menu-item.component'
 import { MenuToggleDirective } from './menu-toggle.directive'
 import { MenuComponent } from './menu.component'
 import { TheSeamMenuModule } from './menu.module'
@@ -60,9 +59,28 @@ class NestedMenuHostComponent {
   readonly toggle = viewChild.required<MenuToggleDirective>('toggle')
 }
 
+@Component({
+  template: `
+    <seam-menu #menu>
+      <button seamMenuItem>Copy</button>
+      <button seamMenuItem>Delete</button>
+      <button seamMenuItem>Download</button>
+      <input />
+      <textarea></textarea>
+      <div contenteditable="true" tabindex="0"></div>
+    </seam-menu>
+    <button [seamMenuToggle]="menu" #toggle="seamMenuToggle">Toggle</button>
+  `,
+  imports: [TheSeamMenuModule],
+})
+class TypeaheadHostComponent {
+  readonly toggle = viewChild.required<MenuToggleDirective>('toggle')
+}
+
 const KEYS = {
   ArrowDown: 40,
   ArrowUp: 38,
+  ArrowLeft: 37,
   ArrowRight: 39,
   Home: 36,
   End: 35,
@@ -89,6 +107,21 @@ function pressTimes(key: keyof typeof KEYS, times: number): string[] {
   return Array.from({ length: times }, () => press(key))
 }
 
+/** Types on the focused element and waits for the typeahead to search. */
+function typeText(text: string): void {
+  for (const key of text) {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        keyCode: key.toUpperCase().charCodeAt(0),
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  }
+  tick(200)
+}
+
 function openMenu<T extends { toggle: () => MenuToggleDirective }>(
   host: new () => T,
   setup?: (component: T) => void,
@@ -101,16 +134,25 @@ function openMenu<T extends { toggle: () => MenuToggleDirective }>(
   return fixture
 }
 
+/** Opens the menu the way a mouse user would, so items get a mouse focus origin. */
+function openMenuByMouse<T>(host: new () => T): void {
+  const fixture = TestBed.createComponent(host)
+  fixture.detectChanges()
+  const trigger: HTMLElement =
+    fixture.nativeElement.querySelector('.seam-menu-toggle')
+  trigger.dispatchEvent(
+    new MouseEvent('mousedown', { button: 0, buttons: 1, detail: 1 }),
+  )
+  trigger.click()
+  fixture.detectChanges()
+}
+
 describe('MenuComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TheSeamMenuModule],
       providers: [provideNoopAnimations()],
     })
-  })
-
-  afterEach(() => {
-    jest.restoreAllMocks()
   })
 
   it('should create', () => {
@@ -159,14 +201,6 @@ describe('MenuComponent', () => {
     })
 
     it('should search in page order with typeahead', fakeAsync(() => {
-      // `getLabel()` only reads direct text nodes of the host, but the item template
-      // wraps its content, so it always returns an empty string. It is stubbed here to
-      // test the search order on its own.
-      jest
-        .spyOn(MenuItemComponent.prototype, 'getLabel')
-        .mockImplementation(function (this: MenuItemComponent) {
-          return this._getHostElement().textContent?.trim() ?? ''
-        })
       const fixture = openMenu(ConditionalItemsHostComponent, (c) =>
         c.showConditional.set(false),
       )
@@ -174,10 +208,7 @@ describe('MenuComponent', () => {
       fixture.componentInstance.showConditional.set(true)
       fixture.detectChanges()
 
-      document.activeElement?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'b', keyCode: 66, bubbles: true }),
-      )
-      tick(200)
+      typeText('b')
 
       expect(focusedText()).toBe('Bravo 1')
     }))
@@ -217,6 +248,116 @@ describe('MenuComponent', () => {
 
       expect(press('ArrowUp')).toBe('Bravo 2')
     })
+  })
+
+  it.each([
+    ['End', 'Download'],
+    ['Home', 'Copy'],
+  ] as const)(
+    'should show the item as keyboard focused after %s in a menu opened by mouse',
+    (key, expected) => {
+      openMenuByMouse(TypeaheadHostComponent)
+      expect(document.activeElement?.classList).toContain('cdk-mouse-focused')
+
+      expect(press(key)).toBe(expected)
+      expect(document.activeElement?.classList).toContain(
+        'cdk-keyboard-focused',
+      )
+    },
+  )
+
+  describe('items focused without the arrow keys', () => {
+    const getItem = (text: string): HTMLElement => {
+      const item = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find((el) => el.textContent?.trim() === text)
+      if (!item) {
+        throw new Error(`Menu item "${text}" not found.`)
+      }
+      return item
+    }
+
+    it('should continue from the submenu trigger after a submenu opened by click closes', () => {
+      openMenuByMouse(NestedMenuHostComponent)
+      getItem('Parent 2').click()
+      expect(focusedText()).toBe('Nested 1')
+
+      expect(press('ArrowLeft')).toBe('Parent 2')
+      expect(press('ArrowUp')).toBe('Parent 1')
+    })
+
+    it('should continue from the submenu trigger after a submenu opened by hover closes', fakeAsync(() => {
+      openMenuByMouse(NestedMenuHostComponent)
+      tick()
+      getItem('Parent 2').dispatchEvent(new MouseEvent('mouseenter'))
+      tick()
+      expect(focusedText()).toBe('Nested 1')
+
+      expect(press('ArrowLeft')).toBe('Parent 2')
+      expect(press('ArrowUp')).toBe('Parent 1')
+    }))
+
+    it('should continue from an item focused directly', () => {
+      openMenu(ConditionalItemsHostComponent)
+      getItem('Charlie').focus()
+
+      expect(press('ArrowDown')).toBe('Bravo 2')
+    })
+
+    it('should start typeahead from an item focused directly', fakeAsync(() => {
+      openMenu(TypeaheadHostComponent)
+      getItem('Delete').focus()
+
+      typeText('d')
+
+      expect(focusedText()).toBe('Download')
+    }))
+  })
+
+  describe('typeahead', () => {
+    it('should focus the next item starting with the typed letter', fakeAsync(() => {
+      openMenu(TypeaheadHostComponent)
+
+      typeText('d')
+      expect(focusedText()).toBe('Delete')
+      typeText('d')
+      expect(focusedText()).toBe('Download')
+    }))
+
+    it('should combine letters typed together', fakeAsync(() => {
+      openMenu(TypeaheadHostComponent)
+
+      typeText('do')
+
+      expect(focusedText()).toBe('Download')
+    }))
+
+    it('should show the match as keyboard focused in a menu opened by mouse', fakeAsync(() => {
+      openMenuByMouse(TypeaheadHostComponent)
+
+      typeText('d')
+
+      expect(focusedText()).toBe('Delete')
+      expect(document.activeElement?.classList).toContain(
+        'cdk-keyboard-focused',
+      )
+    }))
+
+    it.each(['input', 'textarea', '[contenteditable]'])(
+      'should not move focus when typing in %s',
+      fakeAsync((selector: string) => {
+        openMenu(TypeaheadHostComponent)
+        const field = document.querySelector<HTMLElement>(
+          `[role="menu"] ${selector}`,
+        )
+        field?.focus()
+        expect(document.activeElement).toBe(field)
+
+        typeText('d')
+
+        expect(document.activeElement).toBe(field)
+      }),
+    )
   })
 
   it("should keep a nested menu's items out of the parent menu", () => {

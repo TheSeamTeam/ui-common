@@ -18,6 +18,7 @@ import {
   HOME,
   LEFT_ARROW,
   RIGHT_ARROW,
+  TAB,
   UP_ARROW,
 } from '@angular/cdk/keycodes'
 import {
@@ -65,6 +66,16 @@ import { MenuHeaderComponent } from './menu-header/menu-header.component'
 import { Direction } from '@angular/cdk/bidi'
 
 let menuPanelUid = 0
+
+/** Whether the event target is an element that accepts typed text. */
+function isEditable(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    ) !== null
+  )
+}
 
 /** Reason why the menu was closed. */
 export type MenuCloseReason = void | 'click' | 'keydown' | 'tab'
@@ -230,6 +241,7 @@ export class MenuComponent
       case HOME:
       case END:
         if (!hasModifierKey(event)) {
+          manager?.setFocusOrigin('keyboard')
           if (keyCode === HOME) {
             manager?.setFirstItemActive()
           } else {
@@ -239,10 +251,18 @@ export class MenuComponent
         }
         break
       default:
-        if (keyCode === UP_ARROW || keyCode === DOWN_ARROW) {
-          manager?.setFocusOrigin('keyboard')
+        // Anything other than these keys is handled as typeahead, which shouldn't take
+        // focus from a field the user is typing in.
+        if (
+          keyCode !== UP_ARROW &&
+          keyCode !== DOWN_ARROW &&
+          keyCode !== TAB &&
+          isEditable(event.target)
+        ) {
+          break
         }
 
+        manager?.setFocusOrigin('keyboard')
         manager?.onKeydown(event)
     }
   }
@@ -288,7 +308,7 @@ export class MenuComponent
   }
 
   /**
-   * Sorts the items by their position on the page.
+   * Sorts the items by their position on the page and updates the active item to match.
    *
    * Items register in creation order, which puts items inside control flow after the
    * static ones. This can't be done in `addItem`, because an item isn't in the DOM yet
@@ -305,8 +325,12 @@ export class MenuComponent
     })
 
     // The key manager tracks the active item by index and can't detect changes to a
-    // plain array. `updateActiveItem` corrects the index without moving focus.
-    const activeItem = this._keyManager?.activeItem
+    // plain array. It also isn't told when an item is focused some other way, such as
+    // when a closing submenu returns focus to its trigger, so the focused item is
+    // preferred. `updateActiveItem` corrects the index without moving focus.
+    const activeItem =
+      this._items.find((item) => item._hasFocus()) ??
+      this._keyManager?.activeItem
     if (activeItem && this._items.includes(activeItem)) {
       this._keyManager?.updateActiveItem(activeItem)
     }
