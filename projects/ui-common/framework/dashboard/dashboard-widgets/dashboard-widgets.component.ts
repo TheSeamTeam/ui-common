@@ -71,6 +71,7 @@ import {
 } from './dashboard-widgets-item'
 import { DashboardWidgetsService } from './dashboard-widgets.service'
 import { DashboardWidgetTemplateContainerComponent } from '../dashboard-widget-template-container/dashboard-widget-template-container.component'
+import { DashboardWidgetEmptyDirective } from './dashboard-widget-empty.directive'
 import { DashboardWidgetPortalOutletDirective } from '../dashboard-widgets/dashboard-widget-portal-outlet.directive'
 
 @Component({
@@ -99,6 +100,7 @@ import { DashboardWidgetPortalOutletDirective } from '../dashboard-widgets/dashb
     DashboardWidgetTemplateContainerComponent,
     DashboardWidgetContainerComponent,
     DashboardWidgetPortalOutletDirective,
+    DashboardWidgetEmptyDirective,
   ],
 })
 export class DashboardWidgetsComponent

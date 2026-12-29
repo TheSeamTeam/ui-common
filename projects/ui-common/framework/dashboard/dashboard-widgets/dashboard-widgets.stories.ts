@@ -13,6 +13,7 @@ import {
 import { AsyncPipe, DatePipe, NgFor, NgIf } from '@angular/common'
 import { of } from 'rxjs'
 import { delay } from 'rxjs/operators'
+import { expect, waitFor } from 'storybook/test'
 
 import { faBell, faWrench } from '@fortawesome/free-solid-svg-icons'
 
@@ -146,6 +147,42 @@ class StoryExWidget4Component {
   items = ['one', 'two', 'three', 'four']
 }
 
+@Component({
+  selector: 'story-ex-widget-normal',
+  template: `<seam-widget titleText="Has Content">Content</seam-widget>`,
+  imports: [TheSeamWidgetModule],
+})
+class StoryExWidgetNormalComponent {}
+
+@Component({
+  selector: 'story-ex-widget-removed',
+  template: `<seam-widget *ngIf="false" titleText="Removed"></seam-widget>`,
+  imports: [NgIf, TheSeamWidgetModule],
+})
+class StoryExWidgetRemovedComponent {}
+
+@Component({
+  selector: 'story-ex-widget-css-hidden',
+  template: `<seam-widget style="display: none" titleText="Hidden"
+    >Content</seam-widget
+  >`,
+  imports: [TheSeamWidgetModule],
+})
+class StoryExWidgetCssHiddenComponent {}
+
+/** A workaround apps have used to cancel out the gap. */
+@Component({
+  selector: 'story-ex-widget-offset',
+  template: `<div style="margin-top: -15px"></div>`,
+})
+class StoryExWidgetOffsetComponent {}
+
+@Component({
+  selector: 'story-ex-widget-plain',
+  template: `<div style="height: 40px">Plain</div>`,
+})
+class StoryExWidgetPlainComponent {}
+
 const meta: Meta<DashboardWidgetsComponent> = {
   title: 'Framework/Dashboard/Widgets',
   component: DashboardWidgetsComponent,
@@ -209,6 +246,48 @@ export const Basic: Story = {
       </div>
     `,
   }),
+}
+
+/** Widgets that show nothing don't leave a gap. */
+export const EmptyWidgets: Story = {
+  render: () => ({
+    props: {
+      widgets: [
+        ['first', StoryExWidgetNormalComponent],
+        ['removed', StoryExWidgetRemovedComponent],
+        ['css-hidden', StoryExWidgetCssHiddenComponent],
+        ['offset', StoryExWidgetOffsetComponent],
+        ['plain', StoryExWidgetPlainComponent],
+        ['last', StoryExWidgetNormalComponent],
+      ].map(([widgetId, component], order) => ({
+        widgetId,
+        col: 0,
+        order,
+        component,
+      })),
+    },
+    template: `<seam-dashboard-widgets [widgets]="widgets" [gapSize]="30"></seam-dashboard-widgets>`,
+  }),
+  play: async ({ canvasElement }) => {
+    const item = (id: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)!
+    const box = (id: string) => item(id).getBoundingClientRect()
+
+    await waitFor(() => {
+      for (const id of ['removed', 'css-hidden', 'offset']) {
+        expect(box(id).height).toBe(0)
+      }
+      // 40 + a 15px margin on both sides
+      expect(box('plain').height).toBe(70)
+      expect(box('plain').top).toBe(box('first').bottom)
+      expect(box('last').top).toBe(box('plain').bottom)
+    })
+
+    // Content that appears later gets its gap back.
+    const hidden = item('css-hidden').querySelector<HTMLElement>('seam-widget')!
+    hidden.style.display = ''
+    await waitFor(() => expect(box('css-hidden').height).toBeGreaterThan(30))
+  },
 }
 
 // storiesOf('Framework/Dashboard', module)
