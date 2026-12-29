@@ -12,6 +12,7 @@ import {
   OnDestroy,
   Optional,
   DOCUMENT,
+  ViewChild,
 } from '@angular/core'
 import { Subject } from 'rxjs'
 
@@ -72,6 +73,10 @@ export class MenuItemComponent
 
   /** Stream that emits when the menu item is focused. */
   readonly _focused = new Subject<MenuItemComponent>()
+
+  /** Wrapper of the projected content. */
+  @ViewChild('content', { static: true })
+  private readonly _content?: ElementRef<HTMLElement>
 
   /** Whether the menu item is highlighted. */
   _highlighted = false
@@ -155,24 +160,9 @@ export class MenuItemComponent
 
   /** Gets the label to be used when determining whether the option should be focused. */
   getLabel(): string {
-    const element: HTMLElement = this._elementRef.nativeElement
-    const textNodeType = this._document ? this._document.TEXT_NODE : 3
-    let output = ''
-
-    if (element.childNodes) {
-      const length = element.childNodes.length
-
-      // Go through all the top-level text nodes and extract their text.
-      // We skip anything that's not a text node to prevent the text from
-      // being thrown off by something like an icon.
-      for (let i = 0; i < length; i++) {
-        if (element.childNodes[i].nodeType === textNodeType) {
-          output += element.childNodes[i].textContent
-        }
-      }
-    }
-
-    return output.trim()
+    // Read from the content wrapper, so the icons and badge are left out.
+    const text = this._content?.nativeElement.textContent ?? ''
+    return text.replace(/\s+/g, ' ').trim()
   }
 
   _setHighlighted(isHighlighted: boolean) {

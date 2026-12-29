@@ -18,6 +18,7 @@ import {
   HOME,
   LEFT_ARROW,
   RIGHT_ARROW,
+  TAB,
   UP_ARROW,
 } from '@angular/cdk/keycodes'
 import {
@@ -65,6 +66,16 @@ import { MenuHeaderComponent } from './menu-header/menu-header.component'
 import { Direction } from '@angular/cdk/bidi'
 
 let menuPanelUid = 0
+
+/** Whether the event target is an element that accepts typed text. */
+function isEditable(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    ) !== null
+  )
+}
 
 /** Reason why the menu was closed. */
 export type MenuCloseReason = void | 'click' | 'keydown' | 'tab'
@@ -230,6 +241,7 @@ export class MenuComponent
       case HOME:
       case END:
         if (!hasModifierKey(event)) {
+          manager?.setFocusOrigin('keyboard')
           if (keyCode === HOME) {
             manager?.setFirstItemActive()
           } else {
@@ -239,10 +251,18 @@ export class MenuComponent
         }
         break
       default:
-        if (keyCode === UP_ARROW || keyCode === DOWN_ARROW) {
-          manager?.setFocusOrigin('keyboard')
+        // Anything other than these keys is handled as typeahead, which shouldn't take
+        // focus from a field the user is typing in.
+        if (
+          keyCode !== UP_ARROW &&
+          keyCode !== DOWN_ARROW &&
+          keyCode !== TAB &&
+          isEditable(event.target)
+        ) {
+          break
         }
 
+        manager?.setFocusOrigin('keyboard')
         manager?.onKeydown(event)
     }
   }
