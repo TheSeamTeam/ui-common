@@ -308,7 +308,7 @@ export class MenuComponent
   }
 
   /**
-   * Sorts the items by their position on the page.
+   * Sorts the items by their position on the page and updates the active item to match.
    *
    * Items register in creation order, which puts items inside control flow after the
    * static ones. This can't be done in `addItem`, because an item isn't in the DOM yet
@@ -325,8 +325,12 @@ export class MenuComponent
     })
 
     // The key manager tracks the active item by index and can't detect changes to a
-    // plain array. `updateActiveItem` corrects the index without moving focus.
-    const activeItem = this._keyManager?.activeItem
+    // plain array. It also isn't told when an item is focused some other way, such as
+    // when a closing submenu returns focus to its trigger, so the focused item is
+    // preferred. `updateActiveItem` corrects the index without moving focus.
+    const activeItem =
+      this._items.find((item) => item._hasFocus()) ??
+      this._keyManager?.activeItem
     if (activeItem && this._items.includes(activeItem)) {
       this._keyManager?.updateActiveItem(activeItem)
     }

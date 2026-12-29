@@ -80,6 +80,7 @@ class TypeaheadHostComponent {
 const KEYS = {
   ArrowDown: 40,
   ArrowUp: 38,
+  ArrowLeft: 37,
   ArrowRight: 39,
   Home: 36,
   End: 35,
@@ -264,6 +265,54 @@ describe('MenuComponent', () => {
       )
     },
   )
+
+  describe('items focused without the arrow keys', () => {
+    const getItem = (text: string): HTMLElement => {
+      const item = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find((el) => el.textContent?.trim() === text)
+      if (!item) {
+        throw new Error(`Menu item "${text}" not found.`)
+      }
+      return item
+    }
+
+    it('should continue from the submenu trigger after a submenu opened by click closes', () => {
+      openMenuByMouse(NestedMenuHostComponent)
+      getItem('Parent 2').click()
+      expect(focusedText()).toBe('Nested 1')
+
+      expect(press('ArrowLeft')).toBe('Parent 2')
+      expect(press('ArrowUp')).toBe('Parent 1')
+    })
+
+    it('should continue from the submenu trigger after a submenu opened by hover closes', fakeAsync(() => {
+      openMenuByMouse(NestedMenuHostComponent)
+      tick()
+      getItem('Parent 2').dispatchEvent(new MouseEvent('mouseenter'))
+      tick()
+      expect(focusedText()).toBe('Nested 1')
+
+      expect(press('ArrowLeft')).toBe('Parent 2')
+      expect(press('ArrowUp')).toBe('Parent 1')
+    }))
+
+    it('should continue from an item focused directly', () => {
+      openMenu(ConditionalItemsHostComponent)
+      getItem('Charlie').focus()
+
+      expect(press('ArrowDown')).toBe('Bravo 2')
+    })
+
+    it('should start typeahead from an item focused directly', fakeAsync(() => {
+      openMenu(TypeaheadHostComponent)
+      getItem('Delete').focus()
+
+      typeText('d')
+
+      expect(focusedText()).toBe('Download')
+    }))
+  })
 
   describe('typeahead', () => {
     it('should focus the next item starting with the typed letter', fakeAsync(() => {
