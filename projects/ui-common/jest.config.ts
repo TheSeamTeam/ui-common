@@ -65,6 +65,7 @@ export default {
     '**/tooltip/**/*.spec.ts',
     '**/tabbed/**/*.spec.ts',
     '**/layout/**/*.spec.ts',
+    '**/menu/**/*.spec.ts',
     '**/datatable-alterations-display/**/*.spec.ts',
     '**/route-transitions/**/*.spec.ts',
     '**/progress/**/*.spec.ts',
