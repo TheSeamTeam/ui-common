@@ -1,70 +1,65 @@
 <div>
-  <div [class.seam-form-field-inline]="inline">
-    <label
-      *ngIf="label || labelTpl"
-      #labelElem
-      [attr.id]="labelId"
-      [attr.for]="contentInput?.id"
-      class="control-label {{ labelClass }}"
-      (seamElemResized)="_labelElemResized(labelElem)"
-    >
-      <ng-container *ngIf="labelTpl; else noLabelTpl">
-        <ng-template
-          [ngTemplateOutlet]="labelTpl.template"
-          [ngTemplateOutletContext]="{
-            $implicit: label,
-            label: label,
-            required: contentInput?.required || false,
-          }"
-        ></ng-template>
-      </ng-container>
-      <ng-template #noLabelTpl>
-        {{ label
-        }}<seam-form-field-required-indicator
-          class="pl-1"
-        ></seam-form-field-required-indicator>
-      </ng-template>
-    </label>
-    <ng-container *ngIf="!isPasswordInput">
-      <ng-container *ngTemplateOutlet="content"></ng-container>
-    </ng-container>
-    <ng-container *ngIf="isPasswordInput">
+  <div [class.seam-form-field-inline]="inline()">
+    @if (_hasLabel()) {
+      <label
+        #labelElem
+        [attr.id]="labelId()"
+        [attr.for]="contentInput()?.id()"
+        class="control-label {{ labelClass() }}"
+        (seamElemResized)="_labelElemResized(labelElem)"
+      >
+        @if (labelTpl(); as tpl) {
+          <ng-template
+            [ngTemplateOutlet]="tpl.template"
+            [ngTemplateOutletContext]="{
+              $implicit: label(),
+              label: label(),
+              required: contentInput()?.required() || false,
+            }"
+          ></ng-template>
+        } @else {
+          {{ label()
+          }}<seam-form-field-required-indicator
+            class="pl-1"
+          ></seam-form-field-required-indicator>
+        }
+      </label>
+    }
+    @if (isPasswordInput()) {
       <div class="position-relative">
         <ng-container *ngTemplateOutlet="content"></ng-container>
         <seam-password-input-reveal
-          [inputRef]="$any(passwordInputElement)"
+          [inputRef]="passwordInputElement()"
         ></seam-password-input-reveal>
       </div>
-    </ng-container>
+    } @else {
+      <ng-container *ngTemplateOutlet="content"></ng-container>
+    }
   </div>
-  <small
-    *ngIf="hasHelpText"
-    [attr.id]="helpTextId"
-    [style.paddingLeft]="
-      (label || labelTpl) && inline ? _errorPadding : undefined
-    "
-    class="form-text text-muted"
-  >
-    <ng-container *ngIf="helpTextTpl; else helpTextStr">
-      <ng-container *ngTemplateOutlet="helpTextTpl.template"></ng-container>
-    </ng-container>
-    <ng-template #helpTextStr>{{ helpText }}</ng-template>
-  </small>
-  <!-- Need `.d-block` to make errors show without input sibling selector -->
-  <ng-container *ngIf="contentInput">
+  @if (hasHelpText()) {
+    <small
+      [attr.id]="helpTextId()"
+      [style.paddingLeft]="_inlinePadding()"
+      class="form-text text-muted"
+    >
+      @if (helpTextTpl(); as tpl) {
+        <ng-container *ngTemplateOutlet="tpl.template"></ng-container>
+      } @else {
+        {{ helpText() }}
+      }
+    </small>
+  }
+  @if (contentInput(); as seamInput) {
     <seam-form-field-error-list
-      *ngIf="fieldErrors$ | async as fieldErrors"
-      [style.paddingLeft]="
-        (label || labelTpl) && inline ? _errorPadding : undefined
-      "
-      [control]="contentInput.ngControl"
-      [errors]="fieldErrors2$ | async"
-      [maxErrors]="maxErrors"
-      [numPaddingErrors]="numPaddingErrors"
+      [style.paddingLeft]="_inlinePadding()"
+      [control]="seamInput.ngControl"
+      [errors]="_errorRecords()"
+      [maxErrors]="maxErrors()"
+      [numPaddingErrors]="numPaddingErrors()"
       class="invalid-feedback"
     >
     </seam-form-field-error-list>
-  </ng-container>
+  }
 </div>
 
 <ng-template #content><ng-content></ng-content></ng-template>

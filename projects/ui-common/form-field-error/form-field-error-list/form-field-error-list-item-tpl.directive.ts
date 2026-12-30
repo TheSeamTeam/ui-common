@@ -1,18 +1,17 @@
-import { BooleanInput } from '@angular/cdk/coercion'
-import { Directive, Input, TemplateRef } from '@angular/core'
-
-import { InputBoolean } from '@theseam/ui-common/core'
+import {
+  booleanAttribute,
+  Directive,
+  inject,
+  input,
+  TemplateRef,
+} from '@angular/core'
 
 @Directive({
   selector: '[seamFormFieldErrorListItemTpl]',
-  standalone: false,
 })
 export class FormFieldErrorListItemTplDirective {
-  static ngAcceptInputType_external: BooleanInput
+  readonly template = inject<TemplateRef<any>>(TemplateRef)
 
-  @Input() validatorName: string | undefined | null
-
-  @Input() @InputBoolean() external = false
-
-  constructor(public template: TemplateRef<any>) {}
+  readonly validatorName = input<string | undefined | null>()
+  readonly external = input(false, { transform: booleanAttribute })
 }

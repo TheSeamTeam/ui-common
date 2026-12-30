@@ -1,27 +1,28 @@
-import { BooleanInput } from '@angular/cdk/coercion'
-import { Directive, Input, TemplateRef } from '@angular/core'
-
-import { InputBoolean } from '@theseam/ui-common/core'
+import {
+  booleanAttribute,
+  computed,
+  Directive,
+  inject,
+  input,
+  TemplateRef,
+} from '@angular/core'
 
 @Directive({
   selector: '[seamFormFieldError]',
-  standalone: false,
 })
 export class FormFieldErrorDirective {
-  static ngAcceptInputType_external: BooleanInput
+  readonly template = inject<TemplateRef<any>>(TemplateRef)
 
-  @Input()
-  get validatorName(): string | undefined | null {
-    return this._validatorName || this.seamFormFieldError
-  }
-  set validatorName(value: string | undefined | null) {
-    this._validatorName = value
-  }
-  private _validatorName: string | undefined | null
+  /** Takes precedence over the value of `seamFormFieldError`. */
+  readonly validatorName = input<string | undefined | null>()
 
-  @Input() seamFormFieldError: string | undefined | null
+  readonly seamFormFieldError = input<string | undefined | null>()
 
-  @Input() @InputBoolean() external = false
+  /** The error is displayed by something other than the form field. */
+  readonly external = input(false, { transform: booleanAttribute })
 
-  constructor(public template: TemplateRef<any>) {}
+  /** @ignore */
+  readonly _resolvedValidatorName = computed(
+    () => this.validatorName() || this.seamFormFieldError(),
+  )
 }

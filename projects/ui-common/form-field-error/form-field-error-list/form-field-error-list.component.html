@@ -1,5 +1,5 @@
-<ng-container *ngFor="let record of displayRecords$ | async">
-  <ng-container *ngIf="record.template; else noTemplate">
+@for (record of displayRecords$ | async; track $index) {
+  @if (record.template) {
     <div>
       <ng-template
         [ngTemplateOutlet]="record.template"
@@ -10,13 +10,12 @@
       >
       </ng-template>
     </div>
-  </ng-container>
-  <ng-template #noTemplate>
+  } @else {
     <seam-form-field-error
       [validatorName]="record.validatorName"
       [message]="record.message"
       [showValidatorName]="showValidatorName"
     >
     </seam-form-field-error>
-  </ng-template>
-</ng-container>
+  }
+}

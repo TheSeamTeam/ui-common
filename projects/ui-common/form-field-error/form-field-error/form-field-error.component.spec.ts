@@ -1,25 +1,29 @@
-// import { async, ComponentFixture, TestBed } from '@angular/core/testing'
+import { createHostFactory, SpectatorHost } from '@ngneat/spectator/jest'
 
-// import { FormFieldErrorComponent } from './form-field-error.component'
+import { TheSeamFormFieldErrorModule } from '../form-field-error.module'
+import { FormFieldErrorComponent } from './form-field-error.component'
 
-// describe('FormFieldErrorComponent', () => {
-//   let component: FormFieldErrorComponent
-//   let fixture: ComponentFixture<FormFieldErrorComponent>
+describe('FormFieldErrorComponent', () => {
+  let spectator: SpectatorHost<FormFieldErrorComponent>
+  const createHost = createHostFactory({
+    component: FormFieldErrorComponent,
+    imports: [TheSeamFormFieldErrorModule],
+    declareComponent: false,
+  })
 
-//   beforeEach(async(() => {
-//     TestBed.configureTestingModule({
-//       declarations: [ FormFieldErrorComponent ]
-//     })
-//     .compileComponents()
-//   }))
+  const text = () => spectator.element.textContent?.replace(/\s+/g, ' ').trim()
 
-//   beforeEach(() => {
-//     fixture = TestBed.createComponent(FormFieldErrorComponent)
-//     component = fixture.componentInstance
-//     fixture.detectChanges()
-//   })
+  it('shows only the message by default', () => {
+    spectator = createHost(
+      `<seam-form-field-error validatorName="required" message="Required."></seam-form-field-error>`,
+    )
+    expect(text()).toBe('Required.')
+  })
 
-//   it('should create', () => {
-//     expect(component).toBeTruthy()
-//   })
-// })
+  it('shows the validator name when showValidatorName has no value', () => {
+    spectator = createHost(
+      `<seam-form-field-error validatorName="required" message="Required." showValidatorName></seam-form-field-error>`,
+    )
+    expect(text()).toBe('required: Required.')
+  })
+})

@@ -173,7 +173,7 @@ export class TheSeamToggleEditComponent
     this._initMonitors()
     if (this._formFieldComponent) {
       // TODO: Consider making this smarter, such as avoiding overwritting when input set.
-      this._formFieldComponent.numPaddingErrors = 0
+      this._formFieldComponent.numPaddingErrors.set(0)
     }
   }
 
@@ -182,11 +182,9 @@ export class TheSeamToggleEditComponent
   }
 
   ngAfterViewInit() {
-    if (this._formFieldComponent && this._formFieldComponent.contentInput) {
-      this._formFieldComponent.contentInput.stateChanges.subscribe((_) => {
-        this._checkDisabledChange()
-      })
-    }
+    this._formFieldComponent?.contentInput()?.stateChanges.subscribe((_) => {
+      this._checkDisabledChange()
+    })
     setTimeout(() => {
       if (this.templatePortalContent) {
         this.templatePortal = new TemplatePortal(
@@ -311,11 +309,8 @@ export class TheSeamToggleEditComponent
     if (!this.isInFormField()) {
       return null
     }
-    if (!this._formFieldComponent?.contentInput) {
-      return null
-    }
-    return this._formFieldComponent.contentInput.ngControl
-      .control as FormControl
+    const contentInput = this._formFieldComponent?.contentInput()
+    return (contentInput?.ngControl?.control as FormControl | undefined) ?? null
   }
 
   public hasControl(): boolean {
