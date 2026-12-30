@@ -115,7 +115,7 @@ describe('TheSeamRoutedTabsComponent overflow', () => {
     await setup('/one')
     const [[host, options]] = Array.from(scrollbars.instances)
     expect(host.classList).toContain('seam-tabs__scroll')
-    expect(options).toEqual({
+    expect(options).toMatchObject({
       sizeAutoCapable: true,
       overflowBehavior: { x: 'scroll', y: 'hidden' },
       scrollbars: { autoHide: 'leave' },
@@ -163,6 +163,19 @@ describe('TheSeamRoutedTabsComponent overflow', () => {
       expect.objectContaining({ el: links()[2] }),
     )
   })
+
+  it.each(['onHostSizeChanged', 'onContentSizeChanged'] as const)(
+    'scrolls the active tab into view again on %s',
+    async (callback) => {
+      await setup('/three')
+      const [options] = Array.from(scrollbars.instances.values())
+      scrollbars.scroll.mockClear()
+      ;(options.callbacks?.[callback] as (() => void) | undefined)?.()
+      expect(scrollbars.scroll).toHaveBeenCalledWith(
+        expect.objectContaining({ el: links()[2] }),
+      )
+    },
+  )
 
   it('does not scroll without an active tab', async () => {
     await setup('/other')

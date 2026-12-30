@@ -135,6 +135,18 @@
   flex-wrap: wrap;
 }
 
+// The list fills the nav's height, so the divider does too. The tabs keep their
+// own height.
+.seam-tabs--vertical,
+.seam-tabs--vertical > .seam-tabs__scroll {
+  display: flex;
+
+  > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
 .seam-tabs--vertical {
   .seam-tabs__list {
     flex-direction: column;

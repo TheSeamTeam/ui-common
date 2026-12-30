@@ -162,7 +162,7 @@ const LAYOUT_TEMPLATE = `
 `
 
 const MANY_TABS_TEMPLATE = `
-  <div style="width: 400px">
+  <div id="container" style="width: 400px">
     <seam-tabs-layout [direction]="direction">
       <nav seamRoutedTabs aria-label="Sections" [overflow]="overflow">
         @for (name of names; track name) {
@@ -197,6 +197,15 @@ async function clickTab(tabs: TheSeamRoutedTabsHarness, label: string) {
 
 function rectOf(canvasElement: HTMLElement, selector: string) {
   return canvasElement.querySelector(selector)!.getBoundingClientRect()
+}
+
+async function expectActiveTabInView(canvasElement: HTMLElement) {
+  await waitFor(() => {
+    const nav = rectOf(canvasElement, '.seam-tabs')
+    const active = rectOf(canvasElement, '.seam-tabs__tab--active')
+    expect(active.left).toBeGreaterThanOrEqual(nav.left - 1)
+    expect(active.right).toBeLessThanOrEqual(nav.right + 1)
+  })
 }
 
 const playNavigation: Story['play'] = async ({ canvasElement }) => {
@@ -263,6 +272,58 @@ export const Underline: Story = {
   },
 }
 
+export const UnderlineVertical: Story = {
+  args: { direction: 'vertical' },
+  render: (args) => ({
+    props: { ...args },
+    template: `
+      <seam-story-underline-theme>
+        <seam-tabs-layout [direction]="direction" style="height: 400px">
+          <nav seamRoutedTabs aria-label="Profile">
+            <a seamRoutedTab routerLink="/profile/security">Security</a>
+            <a seamRoutedTab routerLink="/profile/billing">Billing</a>
+          </nav>
+          <div seamTabsPanel><router-outlet /></div>
+        </seam-tabs-layout>
+      </seam-story-underline-theme>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await expectActive(await getTabs(canvasElement), 'Security')
+    // The divider covers the whole nav, not only the tabs.
+    const list = canvasElement.querySelector('.seam-tabs__list')!
+    await expect(getComputedStyle(list, '::after').height).toBe('400px')
+    // The tabs keep their own height.
+    await expect(
+      rectOf(canvasElement, '.seam-tabs__tab--active').height,
+    ).toBeLessThan(60)
+  },
+}
+
+/** Wide content scrolls in the panel, even when the layout is in a flex row. */
+export const WideContentInFlexRow: Story = {
+  render: (args) => ({
+    props: { ...args },
+    template: `
+      <div id="row" class="d-flex" style="width: 500px">
+        <seam-tabs-layout class="flex-fill" [direction]="direction">
+          <nav seamRoutedTabs aria-label="Profile" [overflow]="overflow">
+            <a seamRoutedTab routerLink="/profile/security">Security</a>
+            <a seamRoutedTab routerLink="/profile/billing">Billing</a>
+          </nav>
+          <div seamTabsPanel>
+            <div style="width: 2000px"><router-outlet /></div>
+          </div>
+        </seam-tabs-layout>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await expectActive(await getTabs(canvasElement), 'Security')
+    await expect(rectOf(canvasElement, '.seam-tabs-layout').width).toBe(500)
+  },
+}
+
 /** The tabs scroll, starting with the active tab in view. */
 export const ScrollOverflow: Story = {
   args: { route: '/profile/section-12' },
@@ -273,14 +334,20 @@ export const ScrollOverflow: Story = {
   play: async ({ canvasElement }) => {
     const tabs = await getTabs(canvasElement)
     await expectActive(tabs, 'Section 12')
-    await waitFor(() => {
-      const nav = rectOf(canvasElement, '.seam-tabs')
-      const active = rectOf(canvasElement, '.seam-tabs__tab--active')
-      expect(active.left).toBeGreaterThanOrEqual(nav.left - 1)
-      expect(active.right).toBeLessThanOrEqual(nav.right + 1)
-      // One line of tabs, not collapsed by the scrollbar.
-      expect(nav.height).toBeCloseTo(active.height, 0)
-    })
+    await expectActiveTabInView(canvasElement)
+    // One line of tabs, not collapsed by the scrollbar.
+    await expect(rectOf(canvasElement, '.seam-tabs').height).toBeCloseTo(
+      rectOf(canvasElement, '.seam-tabs__tab--active').height,
+      0,
+    )
+
+    // Still in view when there is less room, as after rotating a phone.
+    const container = canvasElement.querySelector<HTMLElement>('#container')!
+    container.style.width = '200px'
+    await expectActiveTabInView(canvasElement)
+    container.style.width = '400px'
+    await expectActiveTabInView(canvasElement)
+
     await expect(window.scrollX).toBe(0)
     await expect(window.scrollY).toBe(0)
   },
@@ -320,7 +387,7 @@ export const ConditionalTab: Story = {
       <button type="button" class="btn btn-secondary mb-3" (click)="show = !show">
         Toggle Notifications
       </button>
-      <seam-tabs-layout [direction]="direction">
+      <seam-tabs-layout style="width: 280px" [direction]="direction">
         <nav seamRoutedTabs aria-label="Profile" [overflow]="overflow">
           <a seamRoutedTab routerLink="/profile/security">Security</a>
           @if (show) {
@@ -336,6 +403,9 @@ export const ConditionalTab: Story = {
     const tabs = await getTabs(canvasElement)
     await expectActive(tabs, 'Security')
     await expect(await tabLabels(tabs)).toEqual(['Security', 'Billing'])
+    // The added tab pushes the active one out of the nav's width.
+    await clickTab(tabs, 'Billing')
+    await expectActive(tabs, 'Billing')
     await userEvent.click(
       within(canvasElement).getByRole('button', {
         name: 'Toggle Notifications',
@@ -348,6 +418,7 @@ export const ConditionalTab: Story = {
         'Billing',
       ]),
     )
+    await expectActiveTabInView(canvasElement)
   },
 }
 

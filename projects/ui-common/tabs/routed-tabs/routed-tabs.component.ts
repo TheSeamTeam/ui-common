@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  untracked,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core'
@@ -89,10 +90,16 @@ export class TheSeamRoutedTabsComponent {
     sizeAutoCapable: true,
     overflowBehavior: { x: 'scroll', y: 'hidden' },
     scrollbars: { autoHide: 'leave' },
+    // A resized nav, or a tab that was added, can push the active tab out of
+    // view. Neither runs when the user scrolls.
+    callbacks: {
+      onHostSizeChanged: () => this._scrollActiveTabIntoView(),
+      onContentSizeChanged: () => this._scrollActiveTabIntoView(),
+    },
   }
 
   private readonly _scrollHost =
-    viewChild.required<ElementRef<HTMLElement>>('scrollHost')
+    viewChild<ElementRef<HTMLElement>>('scrollHost')
   private readonly _tabs = contentChildren(TheSeamRoutedTabDirective, {
     descendants: true,
   })
@@ -102,19 +109,27 @@ export class TheSeamRoutedTabsComponent {
 
   constructor() {
     afterRenderEffect(() => {
-      const activeTab = this._activeTab()
-      if (this._scrollEnabled() && activeTab) {
-        this._scrollIntoView(activeTab.element)
-      }
+      this._activeTab()
+      this._scrollEnabled()
+      this._scrollActiveTabIntoView()
     })
   }
 
   /** Scrolls only the nav. `Element.scrollIntoView` would also scroll the page. */
-  private _scrollIntoView(element: HTMLElement): void {
-    this._scrollbars.getInstance(this._scrollHost().nativeElement)?.scroll({
-      el: element,
-      scroll: { x: 'ifneeded', y: 'never' },
-      block: 'nearest',
+  private _scrollActiveTabIntoView(): void {
+    // The scrollbar can report a size while a template is being updated, which
+    // must not depend on these signals.
+    untracked(() => {
+      const host = this._scrollHost()?.nativeElement
+      const activeTab = this._activeTab()
+      if (!host || !activeTab || !this._scrollEnabled()) {
+        return
+      }
+      this._scrollbars.getInstance(host)?.scroll({
+        el: activeTab.element,
+        scroll: { x: 'ifneeded', y: 'never' },
+        block: 'nearest',
+      })
     })
   }
 }

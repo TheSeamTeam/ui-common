@@ -16,6 +16,8 @@ $seam-tabs-bg: $white !default;
 $seam-tabs-hover-color: $seam-tabs-color !default;
 $seam-tabs-hover-bg: $seam-tabs-bg !default;
 $seam-tabs-active-color: $primary !default;
+// Must be opaque when the panel has a border, because the active tab covers the
+// border to join the panel.
 $seam-tabs-active-bg: $light !default;
 $seam-tabs-active-font-weight: bold !default;
 $seam-tabs-disabled-color: $text-muted !default;

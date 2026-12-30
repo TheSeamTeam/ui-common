@@ -4,6 +4,9 @@
 
 .seam-tabs-layout {
   display: flex;
+  // Lets the layout shrink when it is in a flex row, so wide content scrolls in
+  // the panel instead of widening the page.
+  min-width: 0;
 
   > .seam-tabs {
     flex: 0 0 auto;

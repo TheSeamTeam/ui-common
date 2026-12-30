@@ -163,7 +163,8 @@ the disabled styles and get `aria-disabled="true"`.
 
 - `scroll`: tabs stay on one line and the nav scrolls. When a tab becomes
   active, including on load, the nav scrolls just enough to show it. Only the
-  nav may scroll, never the page. Scrolling uses the library's overlay
+  nav may scroll, never the page. It scrolls again when the nav is resized or its
+  tabs change size, but not when the user scrolls. Scrolling uses the library's overlay
   scrollbar (`@theseam/ui-common/scrollbar`).
 - `wrap`: tabs wrap onto more lines.
 
@@ -225,7 +226,8 @@ Variables, with defaults that match `seam-tabbed`:
 - **Boxed look:** the active tab joins the panel with no line between them, in
   both directions and both overflow modes. When wrapped tabs span several rows,
   only the row next to the panel joins it. An active tab on another row keeps
-  its active colors and indicator, and rows never reorder.
+  its active colors and indicator, and rows never reorder. The active tab covers
+  the panel's border, so its background must be opaque when there is one.
 
 **`var()` safety.** Any variable may hold a `var()`, so stylesheets must not
 pass them to Sass color functions, Sass math or Sass conditionals. Use CSS

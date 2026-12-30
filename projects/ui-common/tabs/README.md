@@ -151,6 +151,9 @@ tabs. Both are on the edge nearest the panel.
 Any variable can be a CSS `var()`. Give zero lengths a unit, `0px` and not `0`,
 because some are used in `calc()`.
 
+With a panel border, `$seam-tabs-active-bg` must be opaque. The active tab covers
+the border to join the panel, so a see-through color would show a line there.
+
 ### Underline look
 
 ```scss
@@ -226,4 +229,6 @@ Then set the property on that page:
 ```
 
 Then remove the code that kept the two in step: reading the child route for the
-initial tab, and navigating on `tabChanged`.
+initial tab, and navigating on `tabChanged`. If the routes don't already have a
+[default tab](#which-tab-is-active), add its `redirectTo`, or the page has no
+active tab or content when it is opened at its own URL.
