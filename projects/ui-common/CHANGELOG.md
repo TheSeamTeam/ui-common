@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.6.0](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.5.0...ui-common-v2.6.0) (2026-12-30)
+
+
+### Features
+
+* **side-nav:** add configurable widths, group control and saved expansion ([#85](https://github.com/TheSeamTeam/ui-common/issues/85)) ([0cc4de4](https://github.com/TheSeamTeam/ui-common/commit/0cc4de4589c6e77a294258b13e72a4c8edecc1cb))
+
+
+### Bug Fixes
+
+* **form-field:** convert to signals and fix ignored inputs ([#86](https://github.com/TheSeamTeam/ui-common/issues/86)) ([34294fa](https://github.com/TheSeamTeam/ui-common/commit/34294fa60f520c055e0b851dd4a5f7a2071e6f13))
+* **form-field:** keep required indicator beside inline label ([#87](https://github.com/TheSeamTeam/ui-common/issues/87)) ([2faeabb](https://github.com/TheSeamTeam/ui-common/commit/2faeabb4f63e3473af1c5624308d34c04567f5ea))
+* **form-field:** render help text below the control ([#80](https://github.com/TheSeamTeam/ui-common/issues/80)) ([9b4db7a](https://github.com/TheSeamTeam/ui-common/commit/9b4db7a791db6e3926b85ae9ad28cab158a002ae))
+* **form-field:** support seam-checkbox with seamInput ([#88](https://github.com/TheSeamTeam/ui-common/issues/88)) ([864fb2b](https://github.com/TheSeamTeam/ui-common/commit/864fb2bb32c97f8361dfa62853842edb3493571e))
+* **framework:** remove the gap left by empty dashboard widgets ([#83](https://github.com/TheSeamTeam/ui-common/issues/83)) ([5d726da](https://github.com/TheSeamTeam/ui-common/commit/5d726da97633352d9168db02a74826979f53a2eb))
+* make InputBoolean and InputNumber work in the published build ([#82](https://github.com/TheSeamTeam/ui-common/issues/82)) ([83a4f7c](https://github.com/TheSeamTeam/ui-common/commit/83a4f7c35d7d9812d251fb16babb766ce4dbe6ad))
+* **menu:** follow page order for keyboard navigation ([#84](https://github.com/TheSeamTeam/ui-common/issues/84)) ([cc3aeaf](https://github.com/TheSeamTeam/ui-common/commit/cc3aeaf4963d12cb16255ca04005a7efdee4fae2))
+* **menu:** make typeahead work and show keyboard focus ([#89](https://github.com/TheSeamTeam/ui-common/issues/89)) ([380003b](https://github.com/TheSeamTeam/ui-common/commit/380003b94958595dd0ca519bac074088975b2af8))
+
 ## [2.5.0](https://github.com/TheSeamTeam/ui-common/compare/ui-common-v2.4.1...ui-common-v2.5.0) (2026-12-10)
 
 
