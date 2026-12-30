@@ -8,6 +8,7 @@ import {
   inject,
   input,
   viewChild,
+  ViewEncapsulation,
 } from '@angular/core'
 
 import {
@@ -33,6 +34,8 @@ import { TheSeamRoutedTabDirective } from './routed-tab.directive'
   selector: 'nav[seamRoutedTabs]',
   imports: [TheSeamOverlayScrollbarDirective],
   templateUrl: './routed-tabs.component.html',
+  styleUrls: ['./routed-tabs.component.scss'],
+  encapsulation: ViewEncapsulation.None,
   host: {
     class: 'seam-tabs',
     '[class.seam-tabs--horizontal]': 'resolvedDirection() === "horizontal"',

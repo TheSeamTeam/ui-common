@@ -1,0 +1,45 @@
+@import '../styles/utilities';
+
+// Only child selectors, so tabs nested in the panel are not affected.
+
+.seam-tabs-layout {
+  display: flex;
+
+  > .seam-tabs {
+    flex: 0 0 auto;
+    // Above the panel, so the active tab can cover the panel's border.
+    z-index: 1;
+  }
+
+  > .seam-tabs-panel {
+    flex: 1 1 auto;
+    // Lets wide or tall content scroll instead of stretching the page.
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: $seam-tabs-panel-padding;
+    background: $seam-tabs-panel-bg;
+    border: $seam-tabs-panel-border-width solid $seam-tabs-panel-border-color;
+    border-radius: $seam-tabs-panel-border-radius;
+    // The first tab meets the panel here.
+    border-top-left-radius: 0;
+  }
+}
+
+// The nav overlaps the panel's border. Moving the nav, instead of the active
+// tab, keeps the overlap from being clipped when the tabs scroll.
+.seam-tabs-layout--horizontal {
+  flex-direction: column;
+
+  > .seam-tabs {
+    margin-bottom: calc(-1 * #{$seam-tabs-panel-border-width});
+  }
+}
+
+.seam-tabs-layout--vertical {
+  flex-direction: row;
+
+  > .seam-tabs {
+    margin-right: calc(-1 * #{$seam-tabs-panel-border-width});
+  }
+}

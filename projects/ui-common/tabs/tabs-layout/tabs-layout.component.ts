@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  ViewEncapsulation,
 } from '@angular/core'
 
 import { THE_SEAM_TABS_CONFIG, TheSeamTabsDirection } from '../tabs-config'
@@ -16,6 +17,8 @@ import {
 @Component({
   selector: 'seam-tabs-layout',
   template: '<ng-content />',
+  styleUrls: ['./tabs-layout.component.scss'],
+  encapsulation: ViewEncapsulation.None,
   host: {
     class: 'seam-tabs-layout',
     '[class.seam-tabs-layout--horizontal]':

@@ -1,0 +1,170 @@
+// Tabs, without anything specific to router links.
+
+.seam-tabs {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+
+.seam-tabs__list {
+  display: flex;
+  position: relative;
+  // Keeps the stacking of the divider and indicator inside the list.
+  isolation: isolate;
+
+  // Divider
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    background: $seam-tabs-divider-color;
+    pointer-events: none;
+  }
+}
+
+.seam-tabs__tab {
+  display: block;
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-width: $seam-tabs-min-width;
+  padding: $seam-tabs-padding;
+  color: $seam-tabs-color;
+  font-size: $seam-tabs-font-size;
+  font-weight: $seam-tabs-font-weight;
+  text-align: $seam-tabs-text-align;
+  white-space: $seam-tabs-white-space;
+  background: $seam-tabs-bg;
+  border: $seam-tabs-border-width solid $seam-tabs-border-color;
+
+  &,
+  &:hover {
+    text-decoration: none;
+  }
+
+  &:hover {
+    color: $seam-tabs-hover-color;
+    background: $seam-tabs-hover-bg;
+  }
+
+  &:focus-visible {
+    outline: $seam-tabs-focus-outline;
+    // Inside the tab, so the scroll container doesn't clip it.
+    outline-offset: -2px;
+  }
+}
+
+.seam-tabs__tab--active {
+  &,
+  &:hover {
+    color: $seam-tabs-active-color;
+    font-weight: $seam-tabs-active-font-weight;
+    background: $seam-tabs-active-bg;
+  }
+
+  // Indicator
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    background: $seam-tabs-indicator-color;
+    pointer-events: none;
+  }
+}
+
+.seam-tabs__tab--disabled {
+  &,
+  &:hover {
+    color: $seam-tabs-disabled-color;
+    background: $seam-tabs-bg;
+    cursor: default;
+  }
+}
+
+.seam-tabs--horizontal {
+  .seam-tabs__list {
+    flex-direction: row;
+
+    &::after {
+      left: 0;
+      height: $seam-tabs-divider-width;
+    }
+  }
+
+  .seam-tabs__tab {
+    border-bottom: 0;
+
+    // Neighbors share one border.
+    &:not(:first-child) {
+      margin-left: calc(#{$seam-tabs-gap} - #{$seam-tabs-border-width});
+    }
+
+    &:first-child {
+      border-top-left-radius: $seam-tabs-border-radius;
+    }
+
+    &:last-child {
+      border-top-right-radius: $seam-tabs-border-radius;
+    }
+  }
+
+  .seam-tabs__tab--active::after {
+    left: 0;
+    height: $seam-tabs-indicator-size;
+  }
+
+  // Leaves the panel's border visible below every tab except the active one.
+  &.seam-tabs--in-layout .seam-tabs__tab:not(.seam-tabs__tab--active) {
+    margin-bottom: $seam-tabs-panel-border-width;
+  }
+}
+
+.seam-tabs--scroll .seam-tabs__list {
+  // Grows with the tabs, so the divider covers the scrolled width too.
+  width: max-content;
+  min-width: 100%;
+}
+
+.seam-tabs--wrap .seam-tabs__list {
+  flex-wrap: wrap;
+}
+
+.seam-tabs--vertical {
+  .seam-tabs__list {
+    flex-direction: column;
+
+    &::after {
+      top: 0;
+      width: $seam-tabs-divider-width;
+    }
+  }
+
+  .seam-tabs__tab {
+    border-right: 0;
+
+    &:not(:first-child) {
+      margin-top: calc(#{$seam-tabs-gap} - #{$seam-tabs-border-width});
+    }
+
+    &:first-child {
+      border-top-left-radius: $seam-tabs-border-radius;
+    }
+
+    &:last-child {
+      border-bottom-left-radius: $seam-tabs-border-radius;
+    }
+  }
+
+  .seam-tabs__tab--active::after {
+    top: 0;
+    width: $seam-tabs-indicator-size;
+  }
+
+  &.seam-tabs--in-layout .seam-tabs__tab:not(.seam-tabs__tab--active) {
+    margin-right: $seam-tabs-panel-border-width;
+  }
+}

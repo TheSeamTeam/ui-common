@@ -1,0 +1,42 @@
+// Any of these can be a CSS `var()`, so don't use them with Sass math, color
+// functions or conditionals. Lengths need a unit, even `0px`, because some are
+// used in `calc()`.
+
+// Tabs
+$seam-tabs-font-size: 10pt !default;
+$seam-tabs-font-weight: normal !default;
+$seam-tabs-padding: 0.5rem 1.5rem !default;
+$seam-tabs-min-width: 130px !default;
+$seam-tabs-text-align: left !default;
+$seam-tabs-white-space: nowrap !default;
+$seam-tabs-gap: 0px !default;
+
+$seam-tabs-color: $body-color !default;
+$seam-tabs-bg: $white !default;
+$seam-tabs-hover-color: $seam-tabs-color !default;
+$seam-tabs-hover-bg: $seam-tabs-bg !default;
+$seam-tabs-active-color: $primary !default;
+$seam-tabs-active-bg: $light !default;
+$seam-tabs-active-font-weight: bold !default;
+$seam-tabs-disabled-color: $text-muted !default;
+
+$seam-tabs-border-width: $border-width !default;
+$seam-tabs-border-color: $border-color !default;
+$seam-tabs-border-radius: $border-radius !default;
+
+// Bar on the active tab, on the edge nearest the panel
+$seam-tabs-indicator-size: 0px !default;
+$seam-tabs-indicator-color: $primary !default;
+
+// Line along all the tabs, on the edge nearest the panel
+$seam-tabs-divider-width: 0px !default;
+$seam-tabs-divider-color: $border-color !default;
+
+$seam-tabs-focus-outline: 2px solid $primary !default;
+
+// Panel
+$seam-tabs-panel-bg: $light !default;
+$seam-tabs-panel-padding: 0px !default;
+$seam-tabs-panel-border-width: $seam-tabs-border-width !default;
+$seam-tabs-panel-border-color: $seam-tabs-border-color !default;
+$seam-tabs-panel-border-radius: $seam-tabs-border-radius !default;

@@ -76,6 +76,11 @@
               },
               {
                 "glob": "**/*.scss",
+                "input": "projects/ui-common/tabs",
+                "output": "tabs"
+              },
+              {
+                "glob": "**/*.scss",
                 "input": "projects/ui-common/framework/base-layout",
                 "output": "framework/base-layout"
               },
@@ -189,6 +194,11 @@
                 "glob": "**/*.scss",
                 "input": "projects/ui-common/guide",
                 "output": "guide"
+              },
+              {
+                "glob": "**/*.scss",
+                "input": "projects/ui-common/tabs",
+                "output": "tabs"
               },
               {
                 "glob": "**/*.scss",

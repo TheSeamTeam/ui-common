@@ -96,6 +96,12 @@
     },
     {
       "glob": "**/*.scss",
+      "input": "tabs",
+      "ignore": ["stories/**"],
+      "output": "tabs"
+    },
+    {
+      "glob": "**/*.scss",
       "input": "widget",
       "output": "widget"
     },
