@@ -1,9 +1,5 @@
 @import '../styles/utilities';
 
-seam-dashboard-widgets .dashboard-widgets-list-item:not(:has(seam-widget)) {
-  display: none;
-}
-
 seam-dashboard-widgets {
   display: flex;
   justify-content: center;
@@ -20,6 +16,16 @@ seam-dashboard-widgets {
   .dashboard-widgets-list.cdk-drop-list-dragging
     .dashboard-widgets-list-item:not(.cdk-drag-placeholder) {
     transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+  }
+
+  // Inline elements always report having no size.
+  seam-dashboard-widget-template-container {
+    display: block;
+  }
+
+  // Overrides the inline gap style.
+  .dashboard-widgets-list-item--empty > div {
+    margin: 0 !important;
   }
 }
 

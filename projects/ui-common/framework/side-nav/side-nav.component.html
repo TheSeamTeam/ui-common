@@ -1,23 +1,18 @@
 <div
   class="side-nav-backdrop"
   *ngIf="isMobile$ | async"
-  [@sideNavBackdrop]="_sideNavExpand"
-  [class.side-nav-backdrop-hidden]="_backdropHidden | async"
+  [class.side-nav-backdrop-hidden]="!expanded"
   (click)="collapse()"
 ></div>
 
 <div
   class="side-nav-inner-wrapper"
-  [@sideNavExpand]="{
-    value: _sideNavExpand,
-    params: {
-      origin: expandOriginTransform,
-      height: expandHeight,
-      width: expandWidth,
-    },
-  }"
-  (@sideNavExpand.start)="animateStart()"
-  (@sideNavExpand.done)="animateEnd()"
+  [class.side-nav--expanded]="expanded"
+  [class.side-nav--collapsed]="!expanded"
+  [class.side-nav--overlay]="overlay"
+  [style.width]="overlay ? expandWidth : null"
+  [style.height]="overlay ? expandHeight : null"
+  [style.transform]="expandOriginTransform"
 >
   <nav class="nav side-nav-content">
     <seam-side-nav-toggle
@@ -35,6 +30,7 @@
           *ngFor="let item of items$ | async"
           [compact]="!(expanded$ | async)"
           [isMobile]="isMobile$ | async"
+          [item]="item"
           [itemType]="$any(item)?.itemType"
           [icon]="$any(item)?.icon"
           [label]="$any(item)?.label"
@@ -51,8 +47,8 @@
           [indentSize]="indentSize"
           [menuItemTooltipConfig]="menuItemTooltipConfig"
           [menuItemTooltipDisabled]="menuItemTooltipDisabled$ | async"
+          [activeNavigatable]="$any(item).activeNavigatable"
         >
-          [activeNavigatable]="$any(item).activeNavigatable">
         </seam-side-nav-item>
       </div>
     </div>
