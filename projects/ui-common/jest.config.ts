@@ -41,7 +41,7 @@ export default {
     '**/breadcrumbs/**/*.spec.ts',
     '**/graphql/**/*.spec.ts',
     '**/buttons/**/*.spec.ts',
-    // '**/framework/side-nav/**/*.spec.ts',
+    '**/framework/side-nav/**/*.spec.ts',
     '**/framework/form/**/*.spec.ts',
     '**/utils/**/*.spec.ts',
     '**/google-maps/**/*.spec.ts',

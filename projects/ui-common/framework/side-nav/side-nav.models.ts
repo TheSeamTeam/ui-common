@@ -30,6 +30,12 @@ export interface SideNavItemCanBeActive {
 }
 
 export interface SideNavItemCanHaveChildren {
+  /**
+   * Identifies the item's group, when controlling it from code, in group events
+   * and when persisting its expanded state. Must be unique within a side nav.
+   */
+  id?: string
+
   children?: ISideNavItem[]
 }
 
@@ -110,6 +116,29 @@ export interface SideNavItemStateChanged {
   prop: string
   prevValue: any
   newValue: any
+}
+
+/**
+ * An item with children, or its `id`.
+ */
+export type TheSeamSideNavGroupRef = string | ISideNavItem
+
+/**
+ * - `user`: The group's toggle was clicked.
+ * - `app`: A method, such as `toggleGroup`, was called.
+ * - `route`: The active page moved into or out of the group.
+ * - `preferences`: Saved state was applied.
+ */
+export type TheSeamSideNavGroupChangeSource =
+  | 'user'
+  | 'app'
+  | 'route'
+  | 'preferences'
+
+export interface TheSeamSideNavGroupExpandedChange {
+  item: ISideNavItem
+  expanded: boolean
+  source: TheSeamSideNavGroupChangeSource
 }
 
 export interface SideNavItemBadgeTooltip {
