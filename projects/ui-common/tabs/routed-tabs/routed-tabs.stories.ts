@@ -17,6 +17,7 @@ import {
 } from '@angular/router'
 
 import { initialUrlFromArgs } from '@marklb/storybook-angular-initial-url'
+import { TheSeamOverlayScrollbarDirective } from '@theseam/ui-common/scrollbar'
 import { routesArgType } from '@theseam/ui-common/story-helpers'
 import { TheSeamTabbedModule } from '@theseam/ui-common/tabbed'
 import { getHarness } from '@theseam/ui-common/testing'
@@ -123,6 +124,7 @@ const meta: Meta<StoryArgs> = {
         RouterLink,
         RouterOutlet,
         StoryUnderlineThemeComponent,
+        TheSeamOverlayScrollbarDirective,
         TheSeamRoutedTabDirective,
         TheSeamRoutedTabsComponent,
         TheSeamTabbedModule,
@@ -208,6 +210,21 @@ async function expectActiveTabInView(canvasElement: HTMLElement) {
   })
 }
 
+/** Panels without a height of their own are as tall as their page. */
+async function expectPanelsFitPage(canvasElement: HTMLElement) {
+  await waitFor(() => {
+    const pageRect = rectOf(canvasElement, 'seam-story-tab-page > div')
+    const panels = Array.from(
+      canvasElement.querySelectorAll('.seam-tabs-panel'),
+    )
+    for (const panel of panels) {
+      expect(panel.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+        pageRect.bottom,
+      )
+    }
+  })
+}
+
 const playNavigation: Story['play'] = async ({ canvasElement }) => {
   const tabs = await getTabs(canvasElement)
   await expectActive(tabs, 'Security')
@@ -253,6 +270,7 @@ export const Vertical: Story = {
     await expect(panel.top).toBe(nav.top)
     await expect(active.right - panel.left).toBeCloseTo(1, 1)
     await expect(inactive.right - panel.left).toBeCloseTo(0, 1)
+    await expectPanelsFitPage(canvasElement)
   },
 }
 
@@ -300,6 +318,126 @@ export const UnderlineVertical: Story = {
   },
 }
 
+/** Mirrored by `dir="rtl"`, which would normally be on the document. */
+export const RightToLeft: Story = {
+  render: (args) => ({
+    props: { ...args },
+    template: `<div dir="rtl">${LAYOUT_TEMPLATE}</div>`,
+  }),
+  play: async (context) => {
+    await playNavigation(context)
+    const { canvasElement } = context
+    const nav = rectOf(canvasElement, '.seam-tabs')
+    const tab = canvasElement.querySelector('.seam-tabs__tab')!
+    await expect(tab.getBoundingClientRect().right).toBeCloseTo(nav.right, 0)
+    await expect(getComputedStyle(tab).borderTopRightRadius).toBe('4px')
+    await expect(getComputedStyle(tab).borderTopLeftRadius).toBe('0px')
+  },
+}
+
+export const RightToLeftVertical: Story = {
+  args: { direction: 'vertical' },
+  render: (args) => ({
+    props: { ...args },
+    template: `<div dir="rtl">${LAYOUT_TEMPLATE}</div>`,
+  }),
+  play: async (context) => {
+    await playNavigation(context)
+    const { canvasElement } = context
+    const panel = rectOf(canvasElement, '.seam-tabs-panel')
+    const active = canvasElement.querySelector('.seam-tabs__tab--active')!
+    const inactive = rectOf(
+      canvasElement,
+      '.seam-tabs__tab:not(.seam-tabs__tab--active)',
+    )
+    // The active tab covers the 1px border of the panel. The others stop at it.
+    await expect(panel.right - active.getBoundingClientRect().left).toBeCloseTo(
+      1,
+      1,
+    )
+    await expect(panel.right - inactive.left).toBeCloseTo(0, 1)
+    await expect(getComputedStyle(active).borderLeftWidth).toBe('0px')
+    await expect(getComputedStyle(active).borderRightWidth).toBe('1px')
+  },
+}
+
+export const RightToLeftScrollOverflow: Story = {
+  args: { route: '/profile/section-12' },
+  render: (args) => ({
+    props: { ...args, names: MANY_TABS },
+    template: `<div dir="rtl">${MANY_TABS_TEMPLATE}</div>`,
+  }),
+  play: async ({ canvasElement }) => {
+    const tabs = await getTabs(canvasElement)
+    await expectActive(tabs, 'Section 12')
+    await expectActiveTabInView(canvasElement)
+    const [first] = await tabs.getTabs({ text: 'Section 1' })
+    await first.click()
+    await expectActive(tabs, 'Section 1')
+    await expectActiveTabInView(canvasElement)
+  },
+}
+
+/** With a height on the layout, the panel can use the overlay scrollbar. */
+export const PanelOverlayScrollbar: Story = {
+  render: (args) => ({
+    props: { ...args },
+    template: `
+      <seam-tabs-layout [direction]="direction" style="height: 300px">
+        <nav seamRoutedTabs aria-label="Profile" [overflow]="overflow">
+          <a seamRoutedTab routerLink="/profile/security">Security</a>
+          <a seamRoutedTab routerLink="/profile/billing">Billing</a>
+        </nav>
+        <div seamTabsPanel seamOverlayScrollbar>
+          <router-outlet />
+          <div style="height: 1000px"></div>
+        </div>
+      </seam-tabs-layout>
+    `,
+  }),
+  play: async (context) => {
+    await playNavigation(context)
+    const { canvasElement } = context
+    await expect(rectOf(canvasElement, '.seam-tabs-layout').height).toBe(300)
+    await expect(rectOf(canvasElement, '.seam-tabs-panel').height).toBeLessThan(
+      300,
+    )
+    const viewport = canvasElement.querySelector(
+      '.seam-tabs-panel > .os-padding > .os-viewport',
+    )!
+    await expect(viewport.scrollHeight).toBeGreaterThan(1000)
+    await expect(viewport.clientHeight).toBeLessThan(300)
+  },
+}
+
+/** Content with a full height fills the panel, as datatable pages do. */
+export const PanelFill: Story = {
+  render: (args) => ({
+    props: { ...args },
+    template: `
+      <seam-tabs-layout [direction]="direction" style="height: 300px">
+        <nav seamRoutedTabs aria-label="Profile">
+          <a seamRoutedTab routerLink="/profile/security">Security</a>
+        </nav>
+        <div seamTabsPanel>
+          <div id="fill" class="h-100 bg-white">Fills the panel</div>
+        </div>
+      </seam-tabs-layout>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await expectActive(await getTabs(canvasElement), 'Security')
+    await waitFor(() => {
+      const panel = rectOf(canvasElement, '.seam-tabs-panel')
+      expect(panel.height).toBeGreaterThan(200)
+      // The panel has a 1px border on each side.
+      const fill = rectOf(canvasElement, '#fill')
+      expect(fill.height).toBeCloseTo(panel.height - 2, 0)
+      expect(fill.width).toBeCloseTo(panel.width - 2, 0)
+    })
+  },
+}
+
 /** Wide content scrolls in the panel, even when the layout is in a flex row. */
 export const WideContentInFlexRow: Story = {
   render: (args) => ({
@@ -321,6 +459,7 @@ export const WideContentInFlexRow: Story = {
   play: async ({ canvasElement }) => {
     await expectActive(await getTabs(canvasElement), 'Security')
     await expect(rectOf(canvasElement, '.seam-tabs-layout').width).toBe(500)
+    await expectPanelsFitPage(canvasElement)
   },
 }
 
@@ -549,6 +688,7 @@ export const Nested: Story = {
     await clickTab(inner, 'Invites')
     await expectActive(inner, 'Invites')
     await expectActive(outer, 'Team')
+    await expectPanelsFitPage(canvasElement)
   },
 }
 

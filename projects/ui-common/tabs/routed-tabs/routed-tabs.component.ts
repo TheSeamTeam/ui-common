@@ -125,11 +125,21 @@ export class TheSeamRoutedTabsComponent {
       if (!host || !activeTab || !this._scrollEnabled()) {
         return
       }
-      this._scrollbars.getInstance(host)?.scroll({
-        el: activeTab.element,
-        scroll: { x: 'ifneeded', y: 'never' },
-        block: 'nearest',
-      })
+      // Measured here because the `scroll({ el })` of OverlayScrollbars 1.x goes
+      // to the wrong place in right-to-left layouts.
+      const viewport = this._scrollbars
+        .getInstance(host)
+        ?.getElements().viewport
+      if (!viewport) {
+        return
+      }
+      const view = viewport.getBoundingClientRect()
+      const tab = activeTab.element.getBoundingClientRect()
+      if (tab.left < view.left) {
+        viewport.scrollLeft += tab.left - view.left
+      } else if (tab.right > view.right) {
+        viewport.scrollLeft += tab.right - view.right
+      }
     })
   }
 }

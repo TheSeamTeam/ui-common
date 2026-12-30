@@ -25,7 +25,7 @@
     border: $seam-tabs-panel-border-width solid $seam-tabs-panel-border-color;
     border-radius: $seam-tabs-panel-border-radius;
     // The first tab meets the panel here.
-    border-top-left-radius: 0;
+    border-start-start-radius: 0;
   }
 }
 
@@ -43,6 +43,6 @@
   flex-direction: row;
 
   > .seam-tabs {
-    margin-right: calc(-1 * #{$seam-tabs-panel-border-width});
+    margin-inline-end: calc(-1 * #{$seam-tabs-panel-border-width});
   }
 }

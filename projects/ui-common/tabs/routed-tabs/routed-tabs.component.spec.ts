@@ -12,11 +12,17 @@ import { TheSeamTabsDirection, TheSeamTabsOverflow } from '../tabs-config'
 import { TheSeamRoutedTabDirective } from './routed-tab.directive'
 import { TheSeamRoutedTabsComponent } from './routed-tabs.component'
 
+const VIEWPORT_WIDTH = 150
+const TAB_WIDTH = 100
+
 /** jsdom has no layout, so the real scrollbar can't measure anything in it. */
 class FakeOverlayScrollbarsService {
   readonly instances = new Map<HTMLElement, TheSeamOverlayScrollbarsConfig>()
   readonly log: string[] = []
-  readonly scroll = jest.fn()
+  readonly viewport = {
+    scrollLeft: 0,
+    getBoundingClientRect: () => ({ left: 0, right: VIEWPORT_WIDTH }),
+  }
 
   initializeInstance(el: HTMLElement, options: TheSeamOverlayScrollbarsConfig) {
     if (!this.instances.has(el)) {
@@ -36,7 +42,9 @@ class FakeOverlayScrollbarsService {
   }
 
   getInstance(el: HTMLElement) {
-    return this.instances.has(el) ? { scroll: this.scroll } : undefined
+    return this.instances.has(el)
+      ? { getElements: () => ({ viewport: this.viewport }) }
+      : undefined
   }
 
   setOptions(el: HTMLElement, options: TheSeamOverlayScrollbarsConfig) {
@@ -96,6 +104,12 @@ describe('TheSeamRoutedTabsComponent overflow', () => {
     scrollbars = TestBed.inject(TheSeamOverlayScrollbarsService) as any
     await TestBed.inject(Router).navigateByUrl(url)
     fixture = TestBed.createComponent(TestTabsComponent)
+    links().forEach((link, i) => {
+      link.getBoundingClientRect = () => {
+        const left = i * TAB_WIDTH - scrollbars.viewport.scrollLeft
+        return { left, right: left + TAB_WIDTH } as DOMRect
+      }
+    })
     fixture.componentInstance.direction.set(inputs.direction ?? 'horizontal')
     fixture.componentInstance.overflow.set(inputs.overflow ?? 'scroll')
     await settle()
@@ -148,20 +162,28 @@ describe('TheSeamRoutedTabsComponent overflow', () => {
 
   it('scrolls the initially active tab into view', async () => {
     await setup('/three')
-    expect(scrollbars.scroll).toHaveBeenLastCalledWith({
-      el: links()[2],
-      scroll: { x: 'ifneeded', y: 'never' },
-      block: 'nearest',
-    })
+    expect(scrollbars.viewport.scrollLeft).toBe(3 * TAB_WIDTH - VIEWPORT_WIDTH)
   })
 
-  it('scrolls a tab into view when it becomes active', async () => {
+  it('scrolls either way when another tab becomes active', async () => {
     await setup('/one')
+    expect(scrollbars.viewport.scrollLeft).toBe(0)
     await TestBed.inject(Router).navigateByUrl('/three')
     await settle()
-    expect(scrollbars.scroll).toHaveBeenLastCalledWith(
-      expect.objectContaining({ el: links()[2] }),
-    )
+    expect(scrollbars.viewport.scrollLeft).toBe(150)
+    await TestBed.inject(Router).navigateByUrl('/one')
+    await settle()
+    expect(scrollbars.viewport.scrollLeft).toBe(0)
+  })
+
+  it('does not scroll when the active tab is already in view', async () => {
+    await setup('/three')
+    await TestBed.inject(Router).navigateByUrl('/other')
+    await settle()
+    scrollbars.viewport.scrollLeft = 75
+    await TestBed.inject(Router).navigateByUrl('/two')
+    await settle()
+    expect(scrollbars.viewport.scrollLeft).toBe(75)
   })
 
   it.each(['onHostSizeChanged', 'onContentSizeChanged'] as const)(
@@ -169,21 +191,19 @@ describe('TheSeamRoutedTabsComponent overflow', () => {
     async (callback) => {
       await setup('/three')
       const [options] = Array.from(scrollbars.instances.values())
-      scrollbars.scroll.mockClear()
+      scrollbars.viewport.scrollLeft = 0
       ;(options.callbacks?.[callback] as (() => void) | undefined)?.()
-      expect(scrollbars.scroll).toHaveBeenCalledWith(
-        expect.objectContaining({ el: links()[2] }),
-      )
+      expect(scrollbars.viewport.scrollLeft).toBe(150)
     },
   )
 
   it('does not scroll without an active tab', async () => {
     await setup('/other')
-    expect(scrollbars.scroll).not.toHaveBeenCalled()
+    expect(scrollbars.viewport.scrollLeft).toBe(0)
   })
 
   it('does not scroll when tabs wrap', async () => {
     await setup('/three', { overflow: 'wrap' })
-    expect(scrollbars.scroll).not.toHaveBeenCalled()
+    expect(scrollbars.viewport.scrollLeft).toBe(0)
   })
 })

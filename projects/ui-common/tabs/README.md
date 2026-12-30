@@ -69,6 +69,26 @@ Set defaults for the app:
 provideTheSeamTabs({ direction: 'vertical', overflow: 'wrap' })
 ```
 
+## Scrolling content
+
+The panel scrolls content that doesn't fit, with the browser's scrollbar. When
+the layout has a height, the panel can use the overlay scrollbar instead:
+
+```html
+<seam-tabs-layout style="height: 100%">
+  <!-- nav -->
+  <div seamTabsPanel seamOverlayScrollbar><router-outlet /></div>
+</seam-tabs-layout>
+```
+
+Without a height, `seamOverlayScrollbar` can make the panel shorter than its
+content.
+
+## Right-to-left
+
+The tabs mirror when an ancestor has `dir="rtl"`. In a vertical layout, they are
+to the right of the panel.
+
 ## Which tab is active
 
 A tab stays active on child routes of its link.
@@ -120,7 +140,7 @@ matters: without it, the component's default styles can win.
 | `$seam-tabs-font-weight`         | `normal`                   |
 | `$seam-tabs-padding`             | `0.5rem 1.5rem`            |
 | `$seam-tabs-min-width`           | `130px`                    |
-| `$seam-tabs-text-align`          | `left`                     |
+| `$seam-tabs-text-align`          | `start`                    |
 | `$seam-tabs-white-space`         | `nowrap`                   |
 | `$seam-tabs-gap`                 | `0px`                      |
 | `$seam-tabs-color`               | `$body-color`              |

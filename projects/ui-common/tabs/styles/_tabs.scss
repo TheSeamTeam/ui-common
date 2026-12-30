@@ -1,4 +1,7 @@
 // Tabs, without anything specific to router links.
+//
+// Uses logical properties, such as `inline-end`, so the tabs mirror in
+// right-to-left layouts.
 
 .seam-tabs {
   display: block;
@@ -17,7 +20,7 @@
   &::after {
     content: '';
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
     z-index: 1;
     background: $seam-tabs-divider-color;
@@ -69,7 +72,7 @@
   &::after {
     content: '';
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
     z-index: 2;
     background: $seam-tabs-indicator-color;
@@ -90,10 +93,10 @@
   .seam-tabs__list {
     flex-direction: row;
     // Room for the last tab, which also has the negative margin.
-    padding-right: $seam-tabs-border-width;
+    padding-inline-end: $seam-tabs-border-width;
 
     &::after {
-      left: 0;
+      inset-inline-start: 0;
       height: $seam-tabs-divider-width;
     }
   }
@@ -103,19 +106,19 @@
 
     // Neighbors share one border. Every tab pulls in the next one, instead of
     // moving itself, so the first tab of a wrapped row isn't shifted.
-    margin-right: calc(-1 * #{$seam-tabs-border-width});
+    margin-inline-end: calc(-1 * #{$seam-tabs-border-width});
 
     &:first-child {
-      border-top-left-radius: $seam-tabs-border-radius;
+      border-start-start-radius: $seam-tabs-border-radius;
     }
 
     &:last-child {
-      border-top-right-radius: $seam-tabs-border-radius;
+      border-start-end-radius: $seam-tabs-border-radius;
     }
   }
 
   .seam-tabs__tab--active::after {
-    left: 0;
+    inset-inline-start: 0;
     height: $seam-tabs-indicator-size;
   }
 
@@ -159,16 +162,16 @@
   }
 
   .seam-tabs__tab {
-    border-right: 0;
+    border-inline-end: 0;
 
     margin-bottom: calc(-1 * #{$seam-tabs-border-width});
 
     &:first-child {
-      border-top-left-radius: $seam-tabs-border-radius;
+      border-start-start-radius: $seam-tabs-border-radius;
     }
 
     &:last-child {
-      border-bottom-left-radius: $seam-tabs-border-radius;
+      border-end-start-radius: $seam-tabs-border-radius;
     }
   }
 
@@ -178,6 +181,6 @@
   }
 
   &.seam-tabs--in-layout .seam-tabs__tab:not(.seam-tabs__tab--active) {
-    margin-right: $seam-tabs-panel-border-width;
+    margin-inline-end: $seam-tabs-panel-border-width;
   }
 }

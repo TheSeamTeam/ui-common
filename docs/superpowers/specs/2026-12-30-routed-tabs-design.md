@@ -175,6 +175,17 @@ panel fills the remaining space and must be able to shrink, so a wide datatable
 scrolls inside it instead of widening the page. The layout has no router
 knowledge.
 
+The panel uses `overflow: auto`, not the library's overlay scrollbar.
+OverlayScrollbars 1.x treats a panel in a flex row as having a fixed height, so
+in vertical layouts the panel is as tall as the tabs instead of its content. A
+page can add `seamOverlayScrollbar` to the panel when the layout has a height.
+
+### Right-to-left
+
+Styles use logical properties, so tabs mirror under `dir="rtl"`. The nav works
+out its own scroll position, because the `scroll({ el })` of OverlayScrollbars
+1.x goes to the wrong place in right-to-left layouts.
+
 ### Styles
 
 This follows the *Secondary Entry Point Styles* pattern: `styles/_variables.scss`,
@@ -194,7 +205,7 @@ Variables, with defaults that match `seam-tabbed`:
 | `$seam-tabs-font-weight` | `normal` |
 | `$seam-tabs-padding` | `0.5rem 1.5rem` |
 | `$seam-tabs-min-width` | `130px` |
-| `$seam-tabs-text-align` | `left` |
+| `$seam-tabs-text-align` | `start` |
 | `$seam-tabs-white-space` | `nowrap` |
 | `$seam-tabs-gap` | `0px` |
 | `$seam-tabs-color` | `$body-color` |
@@ -271,6 +282,7 @@ using `onlyRouteContent` and one using an outlet per tab.
 - **Sass:** compile the theme with every variable set to a `var()`, and confirm
   it succeeds.
 - **Stories:** horizontal, vertical, underline, overflow in both modes,
+  right-to-left, panel scrolling and full-height content,
   nested tabs, conditional tabs, exact matching, and nav without a layout, with `play`
   functions for navigation. Stories use `provideLocationMocks`, and
   `initialUrlFromArgs` from `@marklb/storybook-angular-initial-url` so the
