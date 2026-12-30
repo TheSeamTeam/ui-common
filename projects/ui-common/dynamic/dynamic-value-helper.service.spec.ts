@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing'
 
 import { DynamicValueHelperService } from './dynamic-value-helper.service'
 import { DynamicValue } from './models/dynamic-value'
+import { DynamicValueBaseType } from './models/dynamic-value-base-type'
 import { IDynamicValueEvaluator } from './models/dynamic-value-evaluator'
 import { IDynamicValueType } from './models/dynamic-value-type'
 import { THESEAM_DYNAMIC_VALUE_EVALUATOR } from './tokens/dynamic-value-evaluator'
@@ -13,7 +14,10 @@ interface ITestValueSync extends IDynamicValueType<'test-sync'> {
 class TestEvaluatorSync implements IDynamicValueEvaluator<'test-sync'> {
   readonly type = 'test-sync'
 
-  evalSync<R>(value: DynamicValue<R>, context?: any) {
+  evalSync<R extends DynamicValueBaseType>(
+    value: DynamicValue<R>,
+    context?: any,
+  ) {
     return context[(value as any).propOnContext]
   }
 }
@@ -25,7 +29,7 @@ interface ITestValueAsync extends IDynamicValueType<'test-async'> {
 class TestEvaluatorAsync implements IDynamicValueEvaluator<'test-async'> {
   readonly type = 'test-async'
 
-  eval<R>(value: DynamicValue<R>, context?: any) {
+  eval<R extends DynamicValueBaseType>(value: DynamicValue<R>, context?: any) {
     return Promise.resolve(context[(value as any).propOnContext])
   }
 }
@@ -46,7 +50,7 @@ describe('DynamicValueHelperService', () => {
     )
 
     it('should return input value if input type is not an evaluatable.', () => {
-      const service: DynamicValueHelperService = TestBed.get(
+      const service: DynamicValueHelperService = TestBed.inject(
         DynamicValueHelperService,
       )
       const inValue = 'a'
@@ -55,7 +59,7 @@ describe('DynamicValueHelperService', () => {
     })
 
     it('should return transformed value if input type is evaluatable', () => {
-      const service: DynamicValueHelperService = TestBed.get(
+      const service: DynamicValueHelperService = TestBed.inject(
         DynamicValueHelperService,
       )
       const inValue: ITestValueSync = { type: 'test-sync', propOnContext: 'a' }
@@ -80,7 +84,7 @@ describe('DynamicValueHelperService', () => {
     )
 
     it('should return input value if input type is not an evaluatable.', async () => {
-      const service: DynamicValueHelperService = TestBed.get(
+      const service: DynamicValueHelperService = TestBed.inject(
         DynamicValueHelperService,
       )
       const inValue = 'a'
@@ -89,7 +93,7 @@ describe('DynamicValueHelperService', () => {
     })
 
     it('should return transformed value if input type is evaluatable', async () => {
-      const service: DynamicValueHelperService = TestBed.get(
+      const service: DynamicValueHelperService = TestBed.inject(
         DynamicValueHelperService,
       )
       const inValue: ITestValueAsync = {

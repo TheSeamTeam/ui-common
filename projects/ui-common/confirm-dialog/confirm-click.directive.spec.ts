@@ -15,8 +15,11 @@ describe('ConfirmClickDirective', () => {
   const createHost = createHostFactory({
     component: ConfirmClickDirective,
     providers: [SeamConfirmDialogService],
-    declarations: [ConfirmDialogComponent],
-    imports: [TheSeamModalModule, TheSeamOverlayScrollbarDirective],
+    imports: [
+      ConfirmDialogComponent,
+      TheSeamModalModule,
+      TheSeamOverlayScrollbarDirective,
+    ],
   })
 
   it('should get the instance', () => {
@@ -103,7 +106,7 @@ describe('ConfirmClickDirective', () => {
     expect(document.getElementById(id)).not.toBeNull()
 
     host.dispatchMouseEvent(
-      document.getElementById(id)?.parentElement as SpectatorElement,
+      document.querySelector('.cdk-overlay-backdrop') as SpectatorElement,
       'click',
     )
     tick(500)

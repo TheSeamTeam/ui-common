@@ -154,7 +154,7 @@ Available test utilities:
 
 ### Test Coverage
 
-Tests are selectively enabled by directory in `jest.config.ts`. When the project switched from Jasmine to Jest, many `*.spec.ts` files had errors or empty tests. Rather than adding placeholders, directories are enabled as their tests are updated. Currently enabled: breadcrumbs, buttons, datatable, graphql, utils, validators, dynamic-component-loader, tel-input, tooltip, tabbed, datatable-alterations-display, route-transitions, menu, side-nav, form-field, form-field-error.
+All `*.spec.ts` files run by default. Avoid committing generated "should create" placeholder specs; add a spec file when there is behavior to test. If a test cannot be fixed right away, use `it.skip` with a comment explaining why.
 
 ### Test Harnesses
 

@@ -12,6 +12,7 @@
   },
   "files": ["./setup-jest.ts"],
   "include": [
+    "*/public-api.ts",
     "**/*.spec.ts",
     "**/*.d.ts",
     "../../custom_types/**/*.d.ts",
