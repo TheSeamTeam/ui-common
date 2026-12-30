@@ -21,7 +21,7 @@ describe('JexlEvaluator', () => {
   )
 
   it('should return transformed value if input type is evaluatable', () => {
-    const service: DynamicValueHelperService = TestBed.get(
+    const service: DynamicValueHelperService = TestBed.inject(
       DynamicValueHelperService,
     )
     const inValue: IJexlValue<string> = { type: 'jexl', expr: 'a.b' }
@@ -31,7 +31,7 @@ describe('JexlEvaluator', () => {
   })
 
   it('should return transformed value if input type is evaluatable', async () => {
-    const service: DynamicValueHelperService = TestBed.get(
+    const service: DynamicValueHelperService = TestBed.inject(
       DynamicValueHelperService,
     )
     const inValue: IJexlValue<string> = { type: 'jexl', expr: 'a.b' }

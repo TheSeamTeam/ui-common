@@ -1,130 +1,68 @@
-// import { Component } from '@angular/core'
-// import { fakeAsync } from '@angular/core/testing'
-// import { of } from 'rxjs'
+import { NoopAnimationsModule } from '@angular/platform-browser/animations'
+import { provideRouter } from '@angular/router'
 
-// import { createRoutingFactory, mockProvider, SpectatorRouting } from '@ngneat/spectator/jest'
+import { createComponentFactory, Spectator } from '@ngneat/spectator/jest'
 
-// import { TheSeamLayoutService } from '@theseam/ui-common/layout'
+import { HorizontalNavComponent } from './horizontal-nav.component'
 
-// import { TheSeamBaseLayoutNav, TheSeamBaseLayoutRef, THESEAM_BASE_LAYOUT_REF } from '../../base-layout/index'
-// import { TheSeamNavModule } from '../nav.module'
-// import { HorizontalNavComponent } from './horizontal-nav.component'
+describe('HorizontalNavComponent', () => {
+  let spectator: Spectator<HorizontalNavComponent>
+  const createComponent = createComponentFactory({
+    component: HorizontalNavComponent,
+    imports: [NoopAnimationsModule],
+    providers: [provideRouter([])],
+  })
 
-// @Component({ template: `` })
-// class TestPlacholderComponent { }
+  beforeEach(() => {
+    spectator = createComponent({
+      props: {
+        childAction: 'expand',
+        items: [
+          { label: 'Foo', itemType: 'link', link: '/foo' },
+          {
+            label: 'Group',
+            itemType: 'basic',
+            children: [
+              { label: 'Bar', itemType: 'link', link: '/foo/bar' },
+              {
+                label: 'Nested Group',
+                itemType: 'basic',
+                children: [
+                  { label: 'Baz', itemType: 'link', link: '/foo/bar/baz' },
+                ],
+              },
+            ],
+          },
+          { label: 'Not', itemType: 'link', link: '/not' },
+        ],
+      },
+    })
+  })
 
-// class MockITheSeamBaseLayoutRef implements Partial<TheSeamBaseLayoutRef> {
-//   registerNav(nav: TheSeamBaseLayoutNav): void { }
-//   unregisterNav(nav: TheSeamBaseLayoutNav): void { }
-// }
+  function itemCount(level: number): number {
+    return spectator.queryAll(`seam-nav-item[data-hier-level="${level}"]`)
+      .length
+  }
 
-// describe('HorizontalNavComponent', () => {
-//   let spectator: SpectatorRouting<HorizontalNavComponent>
-//   const createComponent = createRoutingFactory({
-//     component: HorizontalNavComponent,
-//     imports: [
-//       TheSeamNavModule
-//     ],
-//     providers: [
-//       { provide: THESEAM_BASE_LAYOUT_REF, useClass: MockITheSeamBaseLayoutRef }
-//     ],
-//     stubsEnabled: false,
-//     routes: [
-//       {
-//         path: '',
-//         component: TestPlacholderComponent
-//       },
-//       {
-//         path: 'foo',
-//         component: TestPlacholderComponent,
-//         children: [
-//           {
-//             path: 'bar',
-//             component: TestPlacholderComponent,
-//           }
-//         ]
-//       },
-//     ],
-//   })
+  function toggleGroup(level: number): void {
+    spectator.click(
+      `seam-nav-item[data-hier-level="${level}"] > div > button.nav-item`,
+    )
+  }
 
-//   describe('Desktop and Mobile', () => {
-//     beforeEach(() => spectator = createComponent({
-//       providers: [
-//         mockProvider(TheSeamLayoutService, {
-//           isMobile$: of(false)
-//         })
-//       ],
-//       props: {
-//         items: [
-//           {
-//             label: '',
-//             itemType: 'link',
-//             link: '/foo'
-//           },
-//           {
-//             label: '',
-//             itemType: 'basic',
-//             children: [
-//               {
-//                 label: '',
-//                 itemType: 'link',
-//                 link: '/foo/bar'
-//               },
-//               {
-//                 label: '',
-//                 itemType: 'basic',
-//                 children: [
-//                   {
-//                     label: '',
-//                     itemType: 'link',
-//                     link: '/foo/bar/foo'
-//                   }
-//                 ]
-//               }
-//             ]
-//           },
-//           {
-//             label: '',
-//             itemType: 'link',
-//             link: '/not'
-//           }
-//         ]
-//       }
-//     }))
+  it('should only render top level items initially', () => {
+    expect(itemCount(0)).toBe(3)
+    expect(itemCount(1)).toBe(0)
+  })
 
-//     it('should render items', fakeAsync(() => {
-//       expect(spectator.queryAll('seam-nav-item').length).toBe(6)
-//       expect(spectator.queryAll('seam-nav-item[data-hier-level="0"]').length).toBe(3)
-//       expect(spectator.queryAll('seam-nav-item[data-hier-level="1"]').length).toBe(2)
-//       expect(spectator.queryAll('seam-nav-item[data-hier-level="2"]').length).toBe(1)
-//     }))
-//   })
+  it('should render nested items as their parents are expanded', () => {
+    toggleGroup(0)
+    expect(itemCount(1)).toBe(2)
+    expect(itemCount(2)).toBe(0)
 
-//   describe('Desktop', () => {
-//     beforeEach(() => spectator = createComponent({
-//       providers: [
-//         mockProvider(TheSeamLayoutService, {
-//           isMobile$: of(false)
-//         })
-//       ]
-//     }))
-
-//     // it('should be expanded initially', () => {
-//     //   expect(spectator.component.expanded).toBe(true)
-//     // })
-//   })
-
-//   describe('Mobile', () => {
-//     beforeEach(() => spectator = createComponent({
-//       providers: [
-//         mockProvider(TheSeamLayoutService, {
-//           isMobile$: of(true)
-//         })
-//       ]
-//     }))
-
-//     // it('should be collapsed initially', () => {
-//     //   expect(spectator.component.expanded).toBe(false)
-//     // })
-//   })
-// })
+    toggleGroup(1)
+    expect(itemCount(0)).toBe(3)
+    expect(itemCount(1)).toBe(2)
+    expect(itemCount(2)).toBe(1)
+  })
+})
