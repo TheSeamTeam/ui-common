@@ -3,13 +3,19 @@ import { ComponentFixture, TestBed } from '@angular/core/testing'
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms'
 
 import { NgSelectModule } from '@ng-select/ng-select'
+import { TheSeamCheckboxComponent } from '@theseam/ui-common/checkbox'
 
 import { TheSeamFormFieldModule } from './form-field.module'
 import { InputDirective } from './input.directive'
 
 @Component({
   template: '',
-  imports: [TheSeamFormFieldModule, ReactiveFormsModule, NgSelectModule],
+  imports: [
+    TheSeamFormFieldModule,
+    ReactiveFormsModule,
+    NgSelectModule,
+    TheSeamCheckboxComponent,
+  ],
 })
 class HostComponent {
   @ViewChild(InputDirective) directive!: InputDirective
@@ -184,6 +190,12 @@ describe('InputDirective', () => {
       expect(el.classList).not.toContain('form-control-sm')
     })
 
+    it('does not add form-control to native checkbox inputs', () => {
+      const el = render('<input type="checkbox" seamInput seamInputSize="sm">')
+      expect(el.classList).not.toContain('form-control')
+      expect(el.classList).not.toContain('form-control-sm')
+    })
+
     it('adds form-control-sm for the small size', () => {
       const el = render('<input seamInput seamInputSize="sm">')
       expect(el.classList).toContain('form-control-sm')
@@ -240,6 +252,97 @@ describe('InputDirective', () => {
       fixture.changeDetectorRef.markForCheck()
       fixture.detectChanges()
       expect(el.classList).toContain('ng-select-disabled')
+    })
+  })
+
+  describe('seam-checkbox', () => {
+    const nativeInput = (el: HTMLElement) =>
+      el.querySelector('input') as HTMLInputElement
+
+    it('does not add form-control', () => {
+      const el = render('<seam-checkbox seamInput></seam-checkbox>')
+      expect(host.directive).toBeDefined()
+      expect(el.classList).not.toContain('form-control')
+      expect(nativeInput(el).classList).not.toContain('form-control')
+    })
+
+    it('puts a generated id on the native input instead of the host', () => {
+      const el = render('<seam-checkbox seamInput>Yes</seam-checkbox>')
+      expect(el.hasAttribute('id')).toBe(false)
+      expect(nativeInput(el).id).toBe(host.directive.id())
+      expect(el.querySelector('label')?.htmlFor).toBe(host.directive.id())
+    })
+
+    it('puts a static id on the native input instead of the host', () => {
+      const el = render('<seam-checkbox seamInput id="agree"></seam-checkbox>')
+      expect(el.hasAttribute('id')).toBe(false)
+      expect(nativeInput(el).id).toBe('agree')
+    })
+
+    it('follows the id binding, and generates one when it is cleared', () => {
+      const el = render(
+        '<seam-checkbox seamInput [id]="value"></seam-checkbox>',
+        'agree',
+      )
+      expect(nativeInput(el).id).toBe('agree')
+      update(null)
+      expect(nativeInput(el).id).toBe(host.directive.id())
+    })
+
+    it('is required when the attribute has no value', () => {
+      const el = render('<seam-checkbox seamInput required></seam-checkbox>')
+      expect(host.directive.required()).toBe(true)
+      expect(nativeInput(el).required).toBe(true)
+    })
+
+    it('follows the disabled binding', () => {
+      const el = render(
+        '<seam-checkbox seamInput [disabled]="value"></seam-checkbox>',
+        true,
+      )
+      expect(nativeInput(el).disabled).toBe(true)
+      expect(el.hasAttribute('disabled')).toBe(false)
+      update(false)
+      expect(nativeInput(el).disabled).toBe(false)
+    })
+
+    it('is disabled with the form control', () => {
+      const el = render(
+        '<seam-checkbox seamInput [formControl]="control"></seam-checkbox>',
+      )
+      host.control.disable()
+      fixture.detectChanges()
+      expect(host.directive.disabled).toBe(true)
+      expect(nativeInput(el).disabled).toBe(true)
+      expect(el.hasAttribute('disabled')).toBe(false)
+    })
+
+    it('adds is-invalid to the native input once touched', () => {
+      const el = render(
+        '<seam-checkbox seamInput [formControl]="control"></seam-checkbox>',
+      )
+      host.control.setValidators(Validators.requiredTrue)
+      host.control.updateValueAndValidity()
+      fixture.detectChanges()
+      expect(nativeInput(el).classList).not.toContain('is-invalid')
+
+      host.control.markAsTouched()
+      fixture.detectChanges()
+      expect(nativeInput(el).classList).toContain('is-invalid')
+
+      nativeInput(el).click()
+      fixture.detectChanges()
+      expect(host.control.value).toBe(true)
+      expect(nativeInput(el).classList).not.toContain('is-invalid')
+    })
+
+    it('focuses and blurs the native input', () => {
+      const el = render('<seam-checkbox seamInput></seam-checkbox>')
+      document.body.appendChild(fixture.nativeElement)
+      host.directive.focus()
+      expect(document.activeElement).toBe(nativeInput(el))
+      host.directive.blur()
+      expect(document.activeElement).not.toBe(nativeInput(el))
     })
   })
 })
