@@ -290,6 +290,45 @@ export const RequiredIndicatorLabelTemplateCustom: Story = {
   }),
 }
 
+export const RequiredIndicatorInline: Story = {
+  render: (args) => ({
+    props: {
+      ...args,
+      control: new FormControl(''),
+    },
+    template: `
+      <seam-form-field inline label="Example" labelClass="pr-2">
+        <input seamInput [formControl]="control" required>
+      </seam-form-field>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const label = canvasElement.querySelector('label') as HTMLElement
+    const indicator = label.querySelector(
+      'seam-form-field-required-indicator',
+    ) as HTMLElement
+    const input = canvasElement.querySelector('input') as HTMLElement
+    const centerY = (rect: DOMRect) => rect.top + rect.height / 2
+
+    const textRange = document.createRange()
+    textRange.selectNodeContents(label)
+    textRange.setEndBefore(indicator)
+    const textRect = textRange.getBoundingClientRect()
+    const indicatorRect = indicator.getBoundingClientRect()
+
+    // The indicator is beside the text, not below it.
+    await expect(indicatorRect.left).toBeGreaterThanOrEqual(textRect.right - 1)
+    await expect(
+      Math.abs(centerY(indicatorRect) - centerY(textRect)),
+    ).toBeLessThan(2)
+
+    // The text is vertically centered with the input.
+    await expect(
+      Math.abs(centerY(textRect) - centerY(input.getBoundingClientRect())),
+    ).toBeLessThan(2)
+  },
+}
+
 export const RequiredIndicatorToggle: Story = {
   decorators: [
     moduleMetadata({
