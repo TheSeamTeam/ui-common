@@ -11,5 +11,9 @@ export interface TheSeamTabbedTabContentAccessor {
 export interface TheSeamTabbedItemAccessor {
   tabbedTabTpl?: TemplateRef<TheSeamTabbedTabAccessor>
   tabbedContentTpl?: TemplateRef<TheSeamTabbedTabContentAccessor>
+  /**
+   * @deprecated Use routed tabs (`nav[seamRoutedTabs]`) from
+   * `@theseam/ui-common/tabs` instead.
+   */
   contentFromRoute: boolean
 }

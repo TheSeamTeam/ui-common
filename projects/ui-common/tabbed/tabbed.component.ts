@@ -70,6 +70,10 @@ export class TheSeamTabbedComponent
     return this._hideTabs
   }
 
+  /**
+   * @deprecated Use routed tabs (`nav[seamRoutedTabs]`) from
+   * `@theseam/ui-common/tabs` instead.
+   */
   @Input()
   public onlyRouteContent = false
 

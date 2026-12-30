@@ -26,5 +26,9 @@ export class TheSeamTabbedItemComponent implements TheSeamTabbedItemAccessor {
 
   @Input() name: string | undefined | null
   @Input() label: string | undefined | null
+  /**
+   * @deprecated Use routed tabs (`nav[seamRoutedTabs]`) from
+   * `@theseam/ui-common/tabs` instead.
+   */
   @Input() @InputBoolean() contentFromRoute = false
 }
