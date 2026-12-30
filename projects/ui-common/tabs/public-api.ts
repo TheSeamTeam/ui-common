@@ -1,3 +1,5 @@
+export * from './testing'
+
 export * from './tabs-config'
 export * from './tabs-layout/tabs-layout-token'
 export * from './tabs-layout/tabs-layout.component'

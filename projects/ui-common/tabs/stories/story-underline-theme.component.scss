@@ -1,0 +1,13 @@
+// Applies the theme the way an app does: variables, then the import, in a block.
+@import '../../styles/utilities';
+
+.story-underline {
+  $seam-tabs-border-width: 0px;
+  $seam-tabs-bg: transparent;
+  $seam-tabs-active-bg: transparent;
+  $seam-tabs-panel-bg: transparent;
+  $seam-tabs-indicator-size: 3px;
+  $seam-tabs-indicator-color: var(--story-brand, #{$primary});
+  $seam-tabs-divider-width: 1px;
+  @import '../tabs-theme';
+}

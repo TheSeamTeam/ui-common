@@ -9,6 +9,7 @@
 .seam-tabs__list {
   display: flex;
   position: relative;
+  gap: $seam-tabs-gap;
   // Keeps the stacking of the divider and indicator inside the list.
   isolation: isolate;
 
@@ -88,6 +89,8 @@
 .seam-tabs--horizontal {
   .seam-tabs__list {
     flex-direction: row;
+    // Room for the last tab, which also has the negative margin.
+    padding-right: $seam-tabs-border-width;
 
     &::after {
       left: 0;
@@ -98,10 +101,9 @@
   .seam-tabs__tab {
     border-bottom: 0;
 
-    // Neighbors share one border.
-    &:not(:first-child) {
-      margin-left: calc(#{$seam-tabs-gap} - #{$seam-tabs-border-width});
-    }
+    // Neighbors share one border. Every tab pulls in the next one, instead of
+    // moving itself, so the first tab of a wrapped row isn't shifted.
+    margin-right: calc(-1 * #{$seam-tabs-border-width});
 
     &:first-child {
       border-top-left-radius: $seam-tabs-border-radius;
@@ -136,6 +138,7 @@
 .seam-tabs--vertical {
   .seam-tabs__list {
     flex-direction: column;
+    padding-bottom: $seam-tabs-border-width;
 
     &::after {
       top: 0;
@@ -146,9 +149,7 @@
   .seam-tabs__tab {
     border-right: 0;
 
-    &:not(:first-child) {
-      margin-top: calc(#{$seam-tabs-gap} - #{$seam-tabs-border-width});
-    }
+    margin-bottom: calc(-1 * #{$seam-tabs-border-width});
 
     &:first-child {
       border-top-left-radius: $seam-tabs-border-radius;
