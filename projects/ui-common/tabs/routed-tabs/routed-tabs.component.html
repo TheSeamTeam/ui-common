@@ -1,5 +1,11 @@
 <!-- The overlay scrollbar moves the children of its host, so the list gives the
-projected links a parent that never changes. -->
-<div class="seam-tabs__scroll">
+projected links a parent that never changes. The options must be bound first, because
+enabling the scrollbar creates it with the options it has at that point. -->
+<div
+  #scrollHost
+  class="seam-tabs__scroll"
+  [seamOverlayScrollbar]="_scrollbarOptions"
+  [overlayScrollbarEnabled]="_scrollEnabled()"
+>
   <div class="seam-tabs__list"><ng-content /></div>
 </div>
