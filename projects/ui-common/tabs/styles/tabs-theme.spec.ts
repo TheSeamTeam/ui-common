@@ -13,6 +13,7 @@ const VARIABLES = [
   'font-weight',
   'padding',
   'min-width',
+  'max-width',
   'text-align',
   'white-space',
   'gap',

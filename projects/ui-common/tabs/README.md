@@ -140,6 +140,7 @@ matters: without it, the component's default styles can win.
 | `$seam-tabs-font-weight`         | `normal`                   |
 | `$seam-tabs-padding`             | `0.5rem 1.5rem`            |
 | `$seam-tabs-min-width`           | `130px`                    |
+| `$seam-tabs-max-width`           | `none`                     |
 | `$seam-tabs-text-align`          | `start`                    |
 | `$seam-tabs-white-space`         | `nowrap`                   |
 | `$seam-tabs-gap`                 | `0px`                      |
@@ -184,6 +185,36 @@ $seam-tabs-panel-bg: transparent;
 $seam-tabs-indicator-size: 3px;
 $seam-tabs-divider-width: 1px;
 ```
+
+### Long labels
+
+Prefer short labels: tabs look best on one line. When a label can't be shortened,
+set a maximum width and let it wrap:
+
+```scss
+$seam-tabs-max-width: 12rem;
+$seam-tabs-white-space: normal;
+```
+
+Or cut it off, with a rule after the theme's import:
+
+```scss
+.app-theme {
+  $seam-tabs-max-width: 12rem;
+  @import 'node_modules/@theseam/ui-common/tabs/tabs-theme';
+
+  .seam-tabs__tab {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+```
+
+- Use a fixed width, such as `12rem`. A percentage only works with
+  `overflow="wrap"`, where `100%` keeps a tab from being wider than the nav.
+- Give people another way to read a label that is cut off, such as a tooltip.
+- The ellipsis only works for plain text. If a tab also has an icon or badge, put
+  the text in its own element and cut that off instead.
 
 ### One page that looks different
 

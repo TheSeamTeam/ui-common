@@ -205,6 +205,7 @@ Variables, with defaults that match `seam-tabbed`:
 | `$seam-tabs-font-weight` | `normal` |
 | `$seam-tabs-padding` | `0.5rem 1.5rem` |
 | `$seam-tabs-min-width` | `130px` |
+| `$seam-tabs-max-width` | `none` |
 | `$seam-tabs-text-align` | `start` |
 | `$seam-tabs-white-space` | `nowrap` |
 | `$seam-tabs-gap` | `0px` |
