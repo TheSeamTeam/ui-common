@@ -47,8 +47,9 @@ interface TabRequest {
 interface TabSelection {
   readonly name: string | undefined
   readonly source: TheSeamTabChangeSource
-  /** Whether the requested tab doesn't exist yet, and is shown if it is added. */
-  readonly isWaiting: boolean
+  /** A tab that doesn't exist, and is shown if it is added. */
+  readonly waitingFor?: string | null
+  readonly request?: TabRequest
 }
 
 /**
@@ -100,6 +101,9 @@ export class TheSeamTabsComponent
     descendants: true,
   })
 
+  /** The name in the last change that was emitted, if it was a fallback. */
+  private _emittedFallback: string | undefined
+
   private readonly _request = linkedSignal<TabRequest>(() => ({
     name: this.activeTab(),
     source: 'page',
@@ -107,7 +111,7 @@ export class TheSeamTabsComponent
 
   private readonly _selection = linkedSignal<
     { request: TabRequest; tabs: readonly TheSeamTabDirective[] },
-    TabSelection & { request?: TabRequest }
+    TabSelection
   >({
     source: () => ({ request: this._request(), tabs: this._tabs() }),
     computation: ({ request, tabs }, previous) => {
@@ -115,29 +119,40 @@ export class TheSeamTabsComponent
       // Deciding now could create the content of the wrong tab, and then
       // destroy it when the rest of the tabs have their names.
       if (tabs.some((tab) => !tab._isReady())) {
-        return last ?? { name: undefined, source: 'fallback', isWaiting: true }
+        return last ?? { name: undefined, source: 'fallback' }
       }
 
-      const has = (name: string | undefined | null) =>
+      const has = (name: string | undefined | null): name is string =>
         tabs.some((tab) => tab.seamTab() === name)
-      const isNewRequest = request !== last?.request
+      // A two-way binding sends back the fallback it was given, which doesn't mean
+      // that the page stopped wanting the tab it named before.
+      const isEcho =
+        request.source === 'page' &&
+        request.name === this._emittedFallback &&
+        request.name === last?.name
+      const isNewRequest = request !== last?.request && !isEcho
 
-      if ((isNewRequest || last?.isWaiting) && has(request.name)) {
-        return {
-          name: request.name as string,
-          source: request.source,
-          isWaiting: false,
-          request,
-        }
+      if (isNewRequest && has(request.name)) {
+        return { name: request.name, source: request.source, request }
+      }
+
+      const waitingFor = isNewRequest ? request.name : last?.waitingFor
+      if (has(waitingFor)) {
+        return { name: waitingFor, source: 'page', request }
       }
       if (!isNewRequest && last && has(last.name)) {
-        return last
+        return { ...last, request }
       }
+      const name = tabs.find((tab) => !tab.disabled())?.seamTab()
       return {
-        name: tabs.find((tab) => !tab.disabled())?.seamTab(),
+        name,
         source: 'fallback',
-        // A tab that was shown and then removed isn't waited for.
-        isWaiting: isNewRequest || !!last?.isWaiting,
+        // A removed tab isn't waited for, unless no other tab replaced it, as
+        // when the tabs are reloaded.
+        waitingFor:
+          name === undefined && !isNewRequest
+            ? (waitingFor ?? last?.name)
+            : waitingFor,
         request,
       }
     },
@@ -158,7 +173,7 @@ export class TheSeamTabsComponent
       ?.id(),
   )
 
-  readonly panelId = computed(() => this._connector?.panelId()?.())
+  readonly panelId = computed(() => this._connector?.panelId())
 
   readonly tabStop = computed(() => {
     const tabs = this._enabledTabs()
@@ -178,15 +193,15 @@ export class TheSeamTabsComponent
     let lastName: string | undefined
     afterRenderEffect(() => {
       const { name, source } = this._selection()
-      const previousName = lastName
-      lastName = name
-      if (
-        name === undefined ||
-        previousName === undefined ||
-        name === previousName
-      ) {
+      if (name === undefined || name === lastName) {
         return
       }
+      const previousName = lastName
+      lastName = name
+      if (previousName === undefined) {
+        return
+      }
+      this._emittedFallback = source === 'fallback' ? name : undefined
       untracked(() => {
         this.activeTabChange.emit(name)
         this.tabChange.emit({ name, previousName, source })

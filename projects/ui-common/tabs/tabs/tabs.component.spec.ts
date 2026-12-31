@@ -122,7 +122,7 @@ class TestTwoWayComponent {
   imports: IMPORTS,
   template: `
     <seam-tabs-layout>
-      <div seamTabs [activeTab]="activeTab()">
+      <div seamTabs [activeTab]="activeTab()" (tabChange)="events.push($event)">
         @for (name of names(); track name) {
           <button [seamTab]="name">{{ name }}</button>
         }
@@ -138,6 +138,28 @@ class TestTwoWayComponent {
 })
 class TestForComponent {
   readonly activeTab = signal<string | undefined>(undefined)
+  readonly names = signal<string[]>(['x', 'y'])
+  readonly events: TheSeamTabChangeEvent[] = []
+}
+
+@Component({
+  imports: IMPORTS,
+  template: `
+    <seam-tabs-layout>
+      <div seamTabs [(activeTab)]="tab">
+        @for (name of names(); track name) {
+          <button #t="seamTab" [seamTab]="name" [class.on]="t.isActive()">
+            {{ name }}
+          </button>
+        }
+      </div>
+      <div seamTabsPanel></div>
+    </seam-tabs-layout>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestTwoWayForComponent {
+  readonly tab = signal('y')
   readonly names = signal<string[]>(['x', 'y'])
 }
 
@@ -178,6 +200,40 @@ class TestNestedComponent {}
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class TestPanelOnlyComponent {}
+
+@Component({
+  imports: IMPORTS,
+  template: `
+    <seam-tabs-layout>
+      <div
+        seamTabsPanel
+        [attr.id]="value"
+        [attr.role]="value"
+        [attr.aria-labelledby]="value"
+      ></div>
+    </seam-tabs-layout>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestBoundPanelComponent {
+  readonly value = 'bound'
+}
+
+@Component({
+  imports: IMPORTS,
+  template: `
+    <seam-tabs-layout>
+      @if (showTabs()) {
+        <div seamTabs><button seamTab="a">A</button></div>
+      }
+      <div seamTabsPanel [id]="'bound'" role="region"></div>
+    </seam-tabs-layout>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestOptionalTabsComponent {
+  readonly showTabs = signal(true)
+}
 
 describe('TheSeamTabsComponent', () => {
   beforeEach(() => {
@@ -350,6 +406,56 @@ describe('TheSeamTabsComponent', () => {
       expect(log).toEqual(['create a'])
     })
 
+    it('is kept when every tab is removed and it returns', () => {
+      const fixture = create(TestForComponent)
+      const host = fixture.componentInstance
+      host.activeTab.set('y')
+      fixture.detectChanges()
+      host.names.set([])
+      fixture.detectChanges()
+      host.names.set(['x', 'y'])
+      fixture.detectChanges()
+      expect(panelText(fixture)).toBe('Content y')
+      expect(host.events).toEqual([])
+    })
+
+    it('falls back when every tab is removed and it does not return', () => {
+      const fixture = create(TestForComponent)
+      const host = fixture.componentInstance
+      host.activeTab.set('y')
+      fixture.detectChanges()
+      host.names.set([])
+      fixture.detectChanges()
+      host.names.set(['x', 'z'])
+      fixture.detectChanges()
+      expect(host.events).toEqual([
+        { name: 'x', previousName: 'y', source: 'fallback' },
+      ])
+    })
+
+    it('still waits for a named tab after a two-way binding is updated', () => {
+      const fixture = create(TestTwoWayForComponent)
+      const host = fixture.componentInstance
+      fixture.detectChanges()
+      host.tab.set('new')
+      fixture.detectChanges()
+      expect(host.tab()).toBe('x')
+      host.names.set(['x', 'y', 'new'])
+      fixture.detectChanges()
+      expect(host.tab()).toBe('new')
+      expect(button(fixture, 'new').classList).toContain('on')
+    })
+
+    it('stops waiting when the page names the shown tab itself', () => {
+      const { host, update } = setup((h) => {
+        h.showB.set(false)
+        h.activeTab.set('b')
+      })
+      update(() => host.activeTab.set('a'))
+      update(() => host.showB.set(true))
+      expect(host.tabs().currentTab()).toBe('a')
+    })
+
     it('works with a two-way binding to a plain property', () => {
       const fixture = create(TestTwoWayComponent)
       fixture.detectChanges()
@@ -448,6 +554,29 @@ describe('TheSeamTabsComponent', () => {
       expect(panel.getAttribute('role')).toBe('region')
       expect(panel.getAttribute('aria-labelledby')).toBe('heading')
     })
+  })
+
+  it('leaves bound attributes of a panel without these tabs alone', () => {
+    const fixture = create(TestBoundPanelComponent)
+    fixture.detectChanges()
+    const panel = fixture.nativeElement.querySelector('[seamTabsPanel]')
+    expect(panel.id).toBe('bound')
+    expect(panel.getAttribute('role')).toBe('bound')
+    expect(panel.getAttribute('aria-labelledby')).toBe('bound')
+  })
+
+  it('uses a bound panel id, and restores the panel without tabs', () => {
+    const fixture = create(TestOptionalTabsComponent)
+    fixture.detectChanges()
+    const panel = fixture.nativeElement.querySelector('[seamTabsPanel]')
+    expect(panel.getAttribute('role')).toBe('tabpanel')
+    expect(button(fixture, 'A').getAttribute('aria-controls')).toBe('bound')
+
+    fixture.componentInstance.showTabs.set(false)
+    fixture.detectChanges()
+    expect(panel.id).toBe('bound')
+    expect(panel.getAttribute('role')).toBe('region')
+    expect(panel.hasAttribute('aria-labelledby')).toBe(false)
   })
 
   describe('keyboard', () => {

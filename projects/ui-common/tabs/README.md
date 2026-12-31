@@ -94,7 +94,10 @@ tab is shown.
 - If the tab it names is added later, it is shown then, unless another tab was
   picked first.
 - The tab being shown stays when other tabs are added, or when it is disabled.
-- If the tab being shown is removed, the first enabled tab is shown.
+- If the tab being shown is removed, the first enabled tab is shown. If every tab
+  is removed, as in a reload, it is shown again when it returns.
+- In an `@for`, track tabs by name. With `track $index`, reordering them can change
+  the active tab.
 - `disabled` stops the user from picking a tab. `activeTab` can still show it.
 
 | Member            | Type                            | Description                                     |

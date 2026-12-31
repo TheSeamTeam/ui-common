@@ -58,7 +58,6 @@ become a component, and content finds the outer layout, which breaks nesting.
 | `[seamTabs]` | `TheSeamTabsComponent` | `activeTab`, `activeTabChange`, `tabChange`, `direction`, `overflow`, readonly `currentTab` signal, exported as `seamTabs` |
 | `button[seamTab]` | `TheSeamTabDirective` | `seamTab` (required name), `disabled`, `id`, readonly `isActive` signal, exported as `seamTab` |
 | `[seamTabContent]` | `TheSeamTabContentDirective` | `seamTabContent` (required name) |
-| `[seamTabsPanel]` | `TheSeamTabsPanelDirective` | adds `id` |
 
 ```ts
 type TheSeamTabChangeSource = 'user' | 'page' | 'fallback'
@@ -77,7 +76,8 @@ interface TheSeamTabChangeEvent {
   picked in the meantime.
 - A tab that is showing stays until the user or page changes it, or it is
   removed. Adding a tab before it, or disabling it, doesn't discard its content.
-- A removed tab that comes back isn't selected again.
+- A removed tab that comes back isn't selected again, unless every tab was removed
+  with it, as when the tabs are reloaded.
 - A disabled tab can't be picked by the user or be the default. `activeTab` can
   still show it.
 - `currentTab` is always the tab being shown, or `undefined` when there is none.
@@ -98,7 +98,8 @@ panel whose layout also contains the tabs.
 
 Tabs in an `@if` or `@for` get their inputs after the ones outside it. The active
 tab isn't decided until every tab has its inputs, so the page's content isn't
-created for the wrong tab first.
+created for the wrong tab first. This covers one level: a tab in an `@if`
+inside another one can still arrive after the default tab's content is created.
 
 ## Keyboard and accessibility
 
@@ -111,7 +112,7 @@ created for the wrong tab first.
   the content of each tab on the way.
 - One tab is in the page's tab order: the focused one, otherwise the active one.
 - Tabs are `type="button"`.
-- A routed panel keeps its own `role`, `id` and `aria-labelledby`.
+- A routed panel keeps its own `role`, `id` and `aria-labelledby`, bound or not.
 
 ## Shared code
 

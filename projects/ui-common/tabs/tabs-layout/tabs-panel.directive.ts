@@ -1,9 +1,10 @@
 import {
   computed,
   Directive,
-  HostAttributeToken,
+  effect,
+  ElementRef,
   inject,
-  input,
+  Renderer2,
 } from '@angular/core'
 
 import { TheSeamTabsConnector } from './tabs-connector'
@@ -14,48 +15,52 @@ let nextId = 0
 /** The content area of a `seam-tabs-layout`. */
 @Directive({
   selector: '[seamTabsPanel]',
-  host: {
-    class: 'seam-tabs-panel',
-    '[attr.id]': '_hostId()',
-    '[attr.role]': '_role()',
-    '[attr.aria-labelledby]': '_labelledBy()',
-  },
-  providers: [
-    // Routed components inherit the injector of their outlet, so without this,
-    // tabs on a page shown in this panel would find the outer layout.
-    { provide: THE_SEAM_TABS_LAYOUT, useValue: null },
-  ],
+  host: { class: 'seam-tabs-panel' },
+  // Routed components inherit the injector of their outlet, so without this,
+  // tabs on a page shown in this panel would find the outer layout.
+  providers: [{ provide: THE_SEAM_TABS_LAYOUT, useValue: null }],
 })
 export class TheSeamTabsPanelDirective {
   private readonly _connector = inject(TheSeamTabsConnector, { optional: true })
-  private readonly _ownRole = inject(new HostAttributeToken('role'), {
-    optional: true,
-  })
-  private readonly _ownLabelledBy = inject(
-    new HostAttributeToken('aria-labelledby'),
-    { optional: true },
-  )
-  private readonly _generatedId = `seam-tabs-panel-${++nextId}`
-
-  /** Generated when it isn't set and the layout contains `seamTabs`. */
-  readonly id = input<string>()
+  private readonly _element: HTMLElement = inject(ElementRef).nativeElement
+  private readonly _renderer = inject(Renderer2)
 
   /** The `seamTabs` that this panel shows the content of. */
   readonly _group = computed(() => this._connector?.group())
 
-  // The panel is only a `tabpanel` for `seamTabs`. Routed tabs are links.
-  readonly _hostId = computed(
-    () => this.id() ?? (this._group() ? this._generatedId : null),
-  )
-  readonly _role = computed(() => (this._group() ? 'tabpanel' : this._ownRole))
-  readonly _labelledBy = computed(() => {
-    const group = this._group()
-    return group ? (group.activeTabId() ?? null) : this._ownLabelledBy
-  })
-
   constructor() {
-    this._connector?.connectPanel(
-      computed(() => this.id() ?? this._generatedId),
-    )
+    // The panel is only a `tabpanel` for `seamTabs`, because routed tabs are
+    // links. These aren't host bindings, because those would also remove the
+    // attributes that a page binds itself.
+    effect((onCleanup) => {
+      if (!this._group()) {
+        return
+      }
+      const id = this._element.id || `seam-tabs-panel-${++nextId}`
+      const restoreId = this._setAttribute('id', id)
+      const restoreRole = this._setAttribute('role', 'tabpanel')
+      this._connector?.panelId.set(id)
+      onCleanup(() => {
+        this._connector?.panelId.set(undefined)
+        restoreId()
+        restoreRole()
+      })
+    })
+    effect((onCleanup) => {
+      const tabId = this._group()?.activeTabId()
+      if (tabId) {
+        onCleanup(this._setAttribute('aria-labelledby', tabId))
+      }
+    })
+  }
+
+  /** Returns a function that puts the previous value back. */
+  private _setAttribute(name: string, value: string): () => void {
+    const previous = this._element.getAttribute(name)
+    this._renderer.setAttribute(this._element, name, value)
+    return () =>
+      previous === null
+        ? this._renderer.removeAttribute(this._element, name)
+        : this._renderer.setAttribute(this._element, name, previous)
   }
 }

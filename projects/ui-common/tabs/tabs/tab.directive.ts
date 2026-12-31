@@ -44,12 +44,13 @@ export class TheSeamTabDirective implements OnInit {
 
   readonly id = input(`seam-tab-${++nextId}`)
 
-  readonly isActive = computed(
-    () => this._group.currentTab() === this.seamTab(),
-  )
-
   /** Whether the inputs are set, which is later for a tab in an `@if`. */
   readonly _isReady = signal(false)
+
+  // A template can read this before the name is set, which would throw.
+  readonly isActive = computed(
+    () => this._isReady() && this._group.currentTab() === this.seamTab(),
+  )
 
   ngOnInit() {
     this._isReady.set(true)

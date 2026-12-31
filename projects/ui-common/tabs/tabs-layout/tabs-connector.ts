@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable, Signal, signal } from '@angular/core'
+import { DestroyRef, inject, Injectable, signal } from '@angular/core'
 
 import { TheSeamTabsGroup } from '../tabs/tabs-group'
 
@@ -6,11 +6,12 @@ import { TheSeamTabsGroup } from '../tabs/tabs-group'
 @Injectable()
 export class TheSeamTabsConnector {
   private readonly _group = signal<TheSeamTabsGroup | undefined>(undefined)
-  private readonly _panelId = signal<Signal<string> | undefined>(undefined)
 
   /** `undefined` when the layout has no `seamTabs`, as with routed tabs. */
   readonly group = this._group.asReadonly()
-  readonly panelId = this._panelId.asReadonly()
+
+  /** The element id of the panel. Set by the panel. */
+  readonly panelId = signal<string | undefined>(undefined)
 
   /** Call from the constructor of the tabs. */
   connectGroup(group: TheSeamTabsGroup): void {
@@ -20,14 +21,6 @@ export class TheSeamTabsConnector {
       this._group.update((current) =>
         current === group ? undefined : current,
       ),
-    )
-  }
-
-  /** Call from the constructor of the panel. */
-  connectPanel(id: Signal<string>): void {
-    this._panelId.set(id)
-    inject(DestroyRef).onDestroy(() =>
-      this._panelId.update((current) => (current === id ? undefined : current)),
     )
   }
 }
