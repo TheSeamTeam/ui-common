@@ -515,6 +515,25 @@ export const WrapOverflow: Story = {
     await clickTab(tabs, 'Section 5')
     await expectActive(tabs, 'Section 5')
     await expect(await tabLabels(tabs)).toEqual(MANY_TABS)
+
+    // With one tab in each row, the rows touch, and don't move when another tab
+    // becomes active.
+    canvasElement.querySelector<HTMLElement>('#container')!.style.width =
+      '200px'
+    const tabRects = () =>
+      Array.from(canvasElement.querySelectorAll('.seam-tabs__tab')).map((tab) =>
+        tab.getBoundingClientRect(),
+      )
+    const before = tabRects()
+    for (const [i, rect] of before.slice(1).entries()) {
+      await expect(rect.top).toBeGreaterThan(before[i].top)
+      await expect(before[i].bottom).toBeGreaterThanOrEqual(rect.top)
+    }
+    await clickTab(tabs, 'Section 2')
+    await expectActive(tabs, 'Section 2')
+    await expect(tabRects().map((rect) => rect.top)).toEqual(
+      before.map((rect) => rect.top),
+    )
   },
 }
 

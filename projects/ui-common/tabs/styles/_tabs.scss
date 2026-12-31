@@ -123,7 +123,8 @@
   }
 
   // Leaves the panel's border visible below every tab except the active one.
-  &.seam-tabs--in-layout .seam-tabs__tab:not(.seam-tabs__tab--active) {
+  &.seam-tabs--scroll.seam-tabs--in-layout
+    .seam-tabs__tab:not(.seam-tabs__tab--active) {
     margin-bottom: $seam-tabs-panel-border-width;
   }
 }
@@ -136,6 +137,23 @@
 
 .seam-tabs--wrap .seam-tabs__list {
   flex-wrap: wrap;
+}
+
+// Any row can be the last one, so every row overlaps what is below it: the next
+// row or the panel's border. Inactive tabs draw that border themselves.
+.seam-tabs--wrap.seam-tabs--in-layout {
+  .seam-tabs__list {
+    padding-bottom: $seam-tabs-panel-border-width;
+  }
+
+  .seam-tabs__tab {
+    margin-bottom: calc(-1 * #{$seam-tabs-panel-border-width});
+  }
+
+  .seam-tabs__tab:not(.seam-tabs__tab--active) {
+    box-shadow: inset 0 calc(-1 * #{$seam-tabs-panel-border-width}) 0 0
+      $seam-tabs-panel-border-color;
+  }
 }
 
 // The list fills the nav's height, so the divider does too. The tabs keep their
