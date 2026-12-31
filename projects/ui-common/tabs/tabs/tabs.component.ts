@@ -163,10 +163,10 @@ export class TheSeamTabsComponent
   readonly tabStop = computed(() => {
     const tabs = this._enabledTabs()
     const focused = this._focusedTab()
-    const tab =
+    const tab: TheSeamTabDirective | undefined =
       tabs.find((t) => t === focused) ??
       tabs.find((t) => t.isActive()) ??
-      tabs.at(0)
+      tabs[0]
     return tab?.seamTab()
   })
 
@@ -233,13 +233,13 @@ export class TheSeamTabsComponent
         target = tabs[(index + 1) % tabs.length]
         break
       case previousKey:
-        target = tabs.at(Math.max(index, 0) - 1)
+        target = tabs[(Math.max(index, 0) + tabs.length - 1) % tabs.length]
         break
       case 'Home':
-        target = tabs.at(0)
+        target = tabs[0]
         break
       case 'End':
-        target = tabs.at(-1)
+        target = tabs[tabs.length - 1]
         break
     }
     if (target) {

@@ -411,6 +411,14 @@ export const BesideRouted: Story = {
     )
     const links = Array.from(canvasElement.querySelectorAll('a.seam-tabs__tab'))
     await expect(buttons).toHaveLength(links.length)
+    // Browsers center the content of a button, so a taller active tab would move
+    // its label.
+    const labelTop = (tab: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(tab)
+      return range.getBoundingClientRect().top - tab.getBoundingClientRect().top
+    }
+    await expect(buttons.map(labelTop)).toEqual(links.map(labelTop))
     for (const [i, button] of buttons.entries()) {
       const buttonStyle = getComputedStyle(button)
       const linkStyle = getComputedStyle(links[i])

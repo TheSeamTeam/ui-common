@@ -136,6 +136,17 @@
     .seam-tabs__tab:not(.seam-tabs__tab--active) {
     margin-bottom: $seam-tabs-panel-border-width;
   }
+
+  // That makes the active tab taller, and browsers center the content of a
+  // button, which would move its label. A border takes up the difference instead.
+  &.seam-tabs--scroll.seam-tabs--in-layout button.seam-tabs__tab--active {
+    border-bottom: $seam-tabs-panel-border-width solid transparent;
+
+    // Still on the outer edge.
+    &::after {
+      bottom: calc(-1 * #{$seam-tabs-panel-border-width});
+    }
+  }
 }
 
 .seam-tabs--scroll .seam-tabs__list {
