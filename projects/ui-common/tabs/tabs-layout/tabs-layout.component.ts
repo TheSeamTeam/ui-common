@@ -8,6 +8,7 @@ import {
 } from '@angular/core'
 
 import { THE_SEAM_TABS_CONFIG, TheSeamTabsDirection } from '../tabs-config'
+import { TheSeamTabsConnector } from './tabs-connector'
 import {
   THE_SEAM_TABS_LAYOUT,
   TheSeamTabsLayoutAccessor,
@@ -26,6 +27,7 @@ import {
     '[class.seam-tabs-layout--vertical]': 'resolvedDirection() === "vertical"',
   },
   providers: [
+    TheSeamTabsConnector,
     { provide: THE_SEAM_TABS_LAYOUT, useExisting: TheSeamTabsLayoutComponent },
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

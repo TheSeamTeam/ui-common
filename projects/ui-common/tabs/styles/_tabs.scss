@@ -1,4 +1,4 @@
-// Tabs, without anything specific to router links.
+// Tabs, for both links and buttons.
 //
 // Uses logical properties, such as `inline-end`, so the tabs mirror in
 // right-to-left layouts.
@@ -35,14 +35,22 @@
   box-sizing: border-box;
   min-width: $seam-tabs-min-width;
   max-width: $seam-tabs-max-width;
+  // A button has its own margin, font, line height, corners and appearance.
+  margin: 0;
   padding: $seam-tabs-padding;
   color: $seam-tabs-color;
+  font-family: inherit;
   font-size: $seam-tabs-font-size;
   font-weight: $seam-tabs-font-weight;
+  line-height: inherit;
+  letter-spacing: inherit;
   text-align: $seam-tabs-text-align;
   white-space: $seam-tabs-white-space;
   background: $seam-tabs-bg;
   border: $seam-tabs-border-width solid $seam-tabs-border-color;
+  border-radius: 0;
+  appearance: none;
+  cursor: pointer;
 
   &,
   &:hover {
