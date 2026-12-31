@@ -1,0 +1,224 @@
+// Tabs, for both links and buttons.
+//
+// Uses logical properties, such as `inline-end`, so the tabs mirror in
+// right-to-left layouts.
+
+.seam-tabs {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+
+.seam-tabs__list {
+  display: flex;
+  position: relative;
+  gap: $seam-tabs-gap;
+  // Keeps the stacking of the divider and indicator inside the list.
+  isolation: isolate;
+
+  // Divider
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    z-index: 1;
+    background: $seam-tabs-divider-color;
+    pointer-events: none;
+  }
+}
+
+.seam-tabs__tab {
+  display: block;
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-width: $seam-tabs-min-width;
+  max-width: $seam-tabs-max-width;
+  // A button has its own margin, font, line height, corners and appearance.
+  margin: 0;
+  padding: $seam-tabs-padding;
+  color: $seam-tabs-color;
+  font-family: inherit;
+  font-size: $seam-tabs-font-size;
+  font-weight: $seam-tabs-font-weight;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: $seam-tabs-text-align;
+  white-space: $seam-tabs-white-space;
+  background: $seam-tabs-bg;
+  border: $seam-tabs-border-width solid $seam-tabs-border-color;
+  border-radius: 0;
+  appearance: none;
+  cursor: pointer;
+
+  &,
+  &:hover {
+    text-decoration: none;
+  }
+
+  &:hover {
+    color: $seam-tabs-hover-color;
+    background: $seam-tabs-hover-bg;
+  }
+
+  &:focus-visible {
+    outline: $seam-tabs-focus-outline;
+    // Inside the tab, so the scroll container doesn't clip it.
+    outline-offset: -2px;
+  }
+}
+
+.seam-tabs__tab--active {
+  &,
+  &:hover {
+    color: $seam-tabs-active-color;
+    font-weight: $seam-tabs-active-font-weight;
+    background: $seam-tabs-active-bg;
+  }
+
+  // Indicator
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    z-index: 2;
+    background: $seam-tabs-indicator-color;
+    pointer-events: none;
+  }
+}
+
+.seam-tabs__tab--disabled {
+  &,
+  &:hover {
+    color: $seam-tabs-disabled-color;
+    background: $seam-tabs-bg;
+    cursor: default;
+  }
+}
+
+.seam-tabs--horizontal {
+  .seam-tabs__list {
+    flex-direction: row;
+    // Room for the last tab, which also has the negative margin.
+    padding-inline-end: $seam-tabs-border-width;
+
+    &::after {
+      inset-inline-start: 0;
+      height: $seam-tabs-divider-width;
+    }
+  }
+
+  .seam-tabs__tab {
+    border-bottom: 0;
+
+    // Neighbors share one border. Every tab pulls in the next one, instead of
+    // moving itself, so the first tab of a wrapped row isn't shifted.
+    margin-inline-end: calc(-1 * #{$seam-tabs-border-width});
+
+    &:first-child {
+      border-start-start-radius: $seam-tabs-border-radius;
+    }
+
+    &:last-child {
+      border-start-end-radius: $seam-tabs-border-radius;
+    }
+  }
+
+  .seam-tabs__tab--active::after {
+    inset-inline-start: 0;
+    height: $seam-tabs-indicator-size;
+  }
+
+  // Leaves the panel's border visible below every tab except the active one.
+  &.seam-tabs--scroll.seam-tabs--in-layout
+    .seam-tabs__tab:not(.seam-tabs__tab--active) {
+    margin-bottom: $seam-tabs-panel-border-width;
+  }
+
+  // That makes the active tab taller, and browsers center the content of a
+  // button, which would move its label. A border takes up the difference instead.
+  &.seam-tabs--scroll.seam-tabs--in-layout button.seam-tabs__tab--active {
+    border-bottom: $seam-tabs-panel-border-width solid transparent;
+
+    // Still on the outer edge.
+    &::after {
+      bottom: calc(-1 * #{$seam-tabs-panel-border-width});
+    }
+  }
+}
+
+.seam-tabs--scroll .seam-tabs__list {
+  // Grows with the tabs, so the divider covers the scrolled width too.
+  width: max-content;
+  min-width: 100%;
+}
+
+.seam-tabs--wrap .seam-tabs__list {
+  flex-wrap: wrap;
+}
+
+// Any row can be the last one, so every row overlaps what is below it: the next
+// row or the panel's border. Inactive tabs draw that border themselves.
+.seam-tabs--wrap.seam-tabs--in-layout {
+  .seam-tabs__list {
+    padding-bottom: $seam-tabs-panel-border-width;
+  }
+
+  .seam-tabs__tab {
+    margin-bottom: calc(-1 * #{$seam-tabs-panel-border-width});
+  }
+
+  .seam-tabs__tab:not(.seam-tabs__tab--active) {
+    box-shadow: inset 0 calc(-1 * #{$seam-tabs-panel-border-width}) 0 0
+      $seam-tabs-panel-border-color;
+  }
+}
+
+// The list fills the nav's height, so the divider does too. The tabs keep their
+// own height.
+.seam-tabs--vertical,
+.seam-tabs--vertical > .seam-tabs__scroll {
+  display: flex;
+
+  > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.seam-tabs--vertical {
+  .seam-tabs__list {
+    flex-direction: column;
+    padding-bottom: $seam-tabs-border-width;
+
+    &::after {
+      top: 0;
+      width: $seam-tabs-divider-width;
+    }
+  }
+
+  .seam-tabs__tab {
+    border-inline-end: 0;
+
+    margin-bottom: calc(-1 * #{$seam-tabs-border-width});
+
+    &:first-child {
+      border-start-start-radius: $seam-tabs-border-radius;
+    }
+
+    &:last-child {
+      border-end-start-radius: $seam-tabs-border-radius;
+    }
+  }
+
+  .seam-tabs__tab--active::after {
+    top: 0;
+    width: $seam-tabs-indicator-size;
+  }
+
+  &.seam-tabs--in-layout .seam-tabs__tab:not(.seam-tabs__tab--active) {
+    margin-inline-end: $seam-tabs-panel-border-width;
+  }
+}

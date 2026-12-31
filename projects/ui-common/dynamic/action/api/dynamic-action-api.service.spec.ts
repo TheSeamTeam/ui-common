@@ -1,197 +1,130 @@
-// import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing'
-// import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing'
+import { provideHttpClient } from '@angular/common/http'
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing'
+import { TestBed } from '@angular/core/testing'
 
-// import { HttpRequest } from '@angular/common/http'
-// import { from, Observable, of } from 'rxjs'
-// import { tap } from 'rxjs/operators'
+import { JexlEvaluator } from '../../evaluators/jexl-evaluator/jexl-evaluator'
+import {
+  THESEAM_API_CONFIG,
+  THESEAM_API_CONFIG_DEFAULT,
+} from '../../tokens/api-config'
+import { THESEAM_DYNAMIC_VALUE_EVALUATOR } from '../../tokens/dynamic-value-evaluator'
+import { DynamicActionApiDef } from './dynamic-action-api-def'
+import { DynamicActionApiService } from './dynamic-action-api.service'
 
-// import { JexlEvaluator } from '../../evaluators'
-// import { THESEAM_API_CONFIG_DEFAULT } from '../../tokens/api-config'
-// import { THESEAM_DYNAMIC_VALUE_EVALUATOR } from '../../tokens/dynamic-value-evaluator'
-// import { DynamicActionApiDef } from './dynamic-action-api-def'
-// import { DynamicActionApiService } from './dynamic-action-api.service'
+describe('DynamicActionApiService', () => {
+  const profileInfo = { name: 'Bob', age: 24 }
 
-// function isRequestMatchArgs(req: HttpRequest<any>, args: DynamicActionApiDef, url?: string): boolean {
-//   // TODO: Handle case where endpoint isn't absolute url.
-//   if (args.endpoint && req.url !== args.endpoint) {
-//     return false
-//   }
+  let service: DynamicActionApiService
+  let http: HttpTestingController
 
-//   if (args.method && req.method !== args.method) {
-//     return false
-//   }
+  beforeEach(() => {
+    // The service always warns that it is not ready for production.
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
 
-//   if (args.body && JSON.stringify(req.body) !== JSON.stringify(args.body)) {
-//     return false
-//   }
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        DynamicActionApiService,
+        {
+          provide: THESEAM_DYNAMIC_VALUE_EVALUATOR,
+          useClass: JexlEvaluator,
+          multi: true,
+        },
+      ],
+    })
+    service = TestBed.inject(DynamicActionApiService)
+    http = TestBed.inject(HttpTestingController)
+  })
 
-//   return true
-// }
+  afterEach(() => {
+    http.verify()
+    jest.restoreAllMocks()
+  })
 
-// fdescribe('DynamicActionApiService', () => {
-//   beforeEach(() => TestBed.configureTestingModule({
-//     imports: [
-//       HttpClientTestingModule
-//     ],
-//     providers: [
-//       { provide: THESEAM_DYNAMIC_VALUE_EVALUATOR, useClass: JexlEvaluator, multi: true },
-//     ]
-//   }))
+  /** Executes the action and waits for its values to be evaluated. */
+  async function exec(args: DynamicActionApiDef) {
+    const response = service.exec(args, {})
+    await new Promise((resolve) => setTimeout(resolve))
+    return { response }
+  }
 
-//   it('should be created', () => {
-//     const service: DynamicActionApiService = TestBed.get(DynamicActionApiService)
-//     expect(service).toBeTruthy()
-//   })
+  it('should be created', () => {
+    expect(service).toBeTruthy()
+  })
 
-//   // A default config is providedIn root, so this just makes sure that the
-//   // default config is still being provided correctly.
-//   // it('should have an api config', () => {
-//   //   const service: DynamicActionApiService = TestBed.get(DynamicActionApiService)
+  // A default config is providedIn root, so this just makes sure that the
+  // default config is still being provided correctly.
+  it('should have an api config', () => {
+    expect(TestBed.inject(THESEAM_API_CONFIG)).toEqual([
+      THESEAM_API_CONFIG_DEFAULT,
+    ])
+  })
 
-//   //   // Make sure a config is provided.
-//   //   expect((service as any)._configs).toBeDefined()
-//   //   // Make sure `multi` was used, so that multiple configs can be provided.
-//   //   expect(Array.isArray((service as any)._configs)).toBe(true)
-//   //   // Default does not have an id, so this makes sure a default config is provided.
-//   //   expect((service as any)._configs.find(c => c.id === undefined)).toBeDefined()
-//   // })
+  it('should return "GET" request data', async () => {
+    const { response } = await exec({
+      type: 'api',
+      method: 'GET',
+      endpoint: 'http://example.com/profile',
+    })
 
-//   // it('should return "GET" request data', fakeAsync(() => {
-//   //   const service: DynamicActionApiService = TestBed.get(DynamicActionApiService)
-//   //   const http: HttpTestingController = TestBed.get(HttpTestingController)
+    http
+      .expectOne({ method: 'GET', url: 'http://example.com/profile' })
+      .flush(profileInfo)
 
-//   //   const args: DynamicActionApiDef = {
-//   //     type: 'api',
-//   //     method: 'GET',
-//   //     endpoint: 'http://example.com/profile'
-//   //   }
+    expect(await response).toEqual(profileInfo)
+  })
 
-//   //   const profileInfo = { name: 'Bob', age: 24 }
+  it('should return "POST" request data', async () => {
+    const body = { userName: 'bob@example.com' }
+    const { response } = await exec({
+      type: 'api',
+      method: 'POST',
+      endpoint: 'http://example.com/profile',
+      body,
+    })
 
-//   //   let profileResponse
-//   //   service.exec(args, {}).then(response => profileResponse = response)
+    const req = http.expectOne({
+      method: 'POST',
+      url: 'http://example.com/profile',
+    })
+    expect(req.request.body).toEqual(body)
+    req.flush(profileInfo)
 
-//   //   tick()
+    expect(await response).toEqual(profileInfo)
+  })
 
-//   //   http.expectOne((req: HttpRequest<any>) => isRequestMatchArgs(req, args)).flush(profileInfo, {
-//   //     headers: {
-//   //       'Content-Type': 'application/json'
-//   //     }
-//   //   })
+  it('should add the default config headers to a request', async () => {
+    const { response } = await exec({ type: 'api' })
 
-//   //   expect(profileResponse).toEqual(profileInfo)
+    const req = http.expectOne('/')
+    expect(req.request.headers.get('Content-Type')).toBe('application/json')
+    req.flush(profileInfo)
 
-//   //   http.verify()
-//   // }))
+    expect(await response).toEqual(profileInfo)
+  })
 
-//   // it('should return "POST" request data', fakeAsync(() => {
-//   //   const service: DynamicActionApiService = TestBed.get(DynamicActionApiService)
-//   //   const http: HttpTestingController = TestBed.get(HttpTestingController)
+  it('should append config url to endpoint', async () => {
+    const { response } = await exec({
+      type: 'api',
+      endpoint: 'user/Bob/profile',
+    })
 
-//   //   const args: DynamicActionApiDef = {
-//   //     type: 'api',
-//   //     method: 'POST',
-//   //     endpoint: 'http://example.com/profile',
-//   //     body: {
-//   //       userName: 'bob@example.com'
-//   //     }
-//   //   }
+    http.expectOne('/user/Bob/profile').flush(profileInfo)
 
-//   //   const profileInfo = { name: 'Bob', age: 24 }
+    expect(await response).toEqual(profileInfo)
+  })
 
-//   //   let profileResponse
-//   //   service.exec(args, {}).then(response => profileResponse = response)
-
-//   //   tick()
-
-//   //   http.expectOne((req: HttpRequest<any>) => isRequestMatchArgs(req, args))
-//   //     .flush(profileInfo)
-
-//   //   expect(profileResponse).toEqual(profileInfo, {
-//   //     headers: {
-//   //       'Content-Type': 'application/json'
-//   //     }
-//   //   })
-
-//   //   http.verify()
-//   // }))
-
-//   // it('should add the default config headers to a request', fakeAsync(() => {
-//   //   const service: DynamicActionApiService = TestBed.get(DynamicActionApiService)
-//   //   const http: HttpTestingController = TestBed.get(HttpTestingController)
-
-//   //   const args: DynamicActionApiDef = { type: 'api' }
-
-//   //   const profileInfo = { name: 'Bob', age: 24 }
-
-//   //   let profileResponse
-//   //   service.exec(args, {}).then(response => profileResponse = response)
-
-//   //   tick()
-
-//   //   http.expectOne((req: HttpRequest<any>) => {
-//   //     const defaultHeaders = THESEAM_API_CONFIG_DEFAULT.methodHeaders || {}
-//   //     const defaultGetHeaders = defaultHeaders['GET'] || {}
-//   //     const keys = Object.keys(defaultGetHeaders)
-
-//   //     return req.url === THESEAM_API_CONFIG_DEFAULT.url &&
-//   //       keys.filter(k => req.headers.get(k) === defaultGetHeaders[k]).length === keys.length
-//   //   }).flush(profileInfo)
-
-//   //   expect(profileResponse).toEqual(profileInfo)
-
-//   //   http.verify()
-//   // }))
-
-//   // it('should add the config headers to a request matching provided id', () => {
-
-//   // })
-
-//   // it('should still execute request if a config with matching id does not exist', () => {
-
-//   // })
-
-//   // it('should build headers value', () => {
-
-//   // })
-
-//   // it('should append config url to endpoint', fakeAsync(() => {
-//   //   const service: DynamicActionApiService = TestBed.get(DynamicActionApiService)
-//   //   const http: HttpTestingController = TestBed.get(HttpTestingController)
-
-//   //   const args: DynamicActionApiDef = {
-//   //     type: 'api',
-//   //     endpoint: 'user/Bob/profile'
-//   //   }
-
-//   //   const profileInfo = { name: 'Bob', age: 24 }
-
-//   //   let profileResponse
-//   //   service.exec(args, {}).then(response => profileResponse = response)
-
-//   //   tick()
-
-//   //   http.expectOne(`${THESEAM_API_CONFIG_DEFAULT.url}${args.endpoint}`).flush(profileInfo)
-
-//   //   expect(profileResponse).toEqual(profileInfo)
-
-//   //   http.verify()
-//   // }))
-
-//   // it('should use endpoint only as url', () => {
-
-//   // })
-
-//   // it('should use correct request method', () => {
-
-//   // })
-
-//   // it('should build body value', () => {
-
-//   // })
-
-//   // it('should build params value', () => {
-
-//   // })
-
-// })
+  it.todo('should add the config headers to a request matching provided id')
+  it.todo(
+    'should still execute request if a config with matching id does not exist',
+  )
+  it.todo('should build headers value')
+  it.todo('should use endpoint only as url')
+  it.todo('should use correct request method')
+  it.todo('should build body value')
+  it.todo('should build params value')
+})

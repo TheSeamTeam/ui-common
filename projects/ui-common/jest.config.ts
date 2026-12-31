@@ -32,10 +32,12 @@ const esmPackages = [
   'parchment',
   'polylabel',
   'tinyqueue',
-  'polylabel',
-  'tinyqueue',
 ]
 
+// NOTE: `tsconfig.spec.json` includes `*/public-api.ts` to keep the library source
+// in ts-jest's initial program. ts-jest resolves that program with our `bundler`
+// resolution, but compiles with `node10`, which cannot find packages that only
+// define `exports`, such as `file-type`, unless they were already resolved.
 export default {
   ...createCjsPreset(),
   transformIgnorePatterns: [
@@ -45,39 +47,6 @@ export default {
   // preset: 'jest-preset-angular',
   setupFilesAfterEnv: ['<rootDir>/setup-jest.ts'],
   // globalSetup: 'jest-preset-angular/global-setup',
-  testMatch: [
-    // TODO: Remove the specific folders when the projects tests are more stable.
-    '**/breadcrumbs/**/*.spec.ts',
-    '**/graphql/**/*.spec.ts',
-    '**/buttons/**/*.spec.ts',
-    '**/framework/side-nav/**/*.spec.ts',
-    '**/framework/form/**/*.spec.ts',
-    '**/form-field/**/*.spec.ts',
-    '**/form-field-error/**/*.spec.ts',
-    '**/utils/**/*.spec.ts',
-    '**/google-maps/**/*.spec.ts',
-    '**/validators/**/*.spec.ts',
-    '**/datatable/**/*.spec.ts',
-    '**/data-filters/**/*.spec.ts',
-    '**/toggle-group/**/*.spec.ts',
-    '**/dynamic-component-loader/**/*.spec.ts',
-    '**/tel-input/**/*.spec.ts',
-    '**/tooltip/**/*.spec.ts',
-    '**/tabbed/**/*.spec.ts',
-    '**/layout/**/*.spec.ts',
-    '**/menu/**/*.spec.ts',
-    '**/datatable-alterations-display/**/*.spec.ts',
-    '**/route-transitions/**/*.spec.ts',
-    '**/progress/**/*.spec.ts',
-    '**/states-counties-map/**/*.spec.ts',
-    '**/ai/**/*.spec.ts',
-    '**/signature-input/**/*.spec.ts',
-    '**/file-input/**/*.spec.ts',
-    '**/guide/**/*.spec.ts',
-    '**/framework/dashboard/dashboard-grid/**/*.spec.ts',
-    '**/framework/dashboard/dashboard-widgets/**/*.spec.ts',
-    '**/modal/modal-ref.spec.ts',
-  ],
   moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {
     prefix: '<rootDir>/',
   }),
