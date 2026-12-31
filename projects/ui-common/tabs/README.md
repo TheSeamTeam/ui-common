@@ -2,11 +2,16 @@
 
 `@theseam/ui-common/tabs`
 
-Routed tabs are a nav of router links styled as tabs. The URL decides which tab
-is active, so refresh, Back and shared links work. The page supplies its own
-`<router-outlet>`.
+There are two kinds of tabs, with the same layout, theme and look:
 
-## Usage
+- **[Routed tabs](#routed-tabs)** are a nav of router links styled as tabs. The URL
+  decides which tab is active, so refresh, Back and shared links work. The page
+  supplies its own `<router-outlet>`.
+- **[Tabs](#tabs-1)** have their content in the page's template.
+
+Use routed tabs when the content can be child routes.
+
+## Routed tabs
 
 ```html
 <seam-tabs-layout direction="vertical">
@@ -50,17 +55,104 @@ The layout places the tabs above or beside the panel. It is optional: the nav
 also works alone, with the page placing its own `<router-outlet>`. Only use
 `seamTabsPanel` inside a layout.
 
+## Tabs
+
+```html
+<seam-tabs-layout>
+  <div seamTabs aria-label="Order" [(activeTab)]="tab">
+    <button seamTab="details">Details</button>
+    <button seamTab="history">History</button>
+    <button seamTab="notes" [disabled]="!canViewNotes()">Notes</button>
+  </div>
+  <div seamTabsPanel>
+    <app-details *seamTabContent="'details'" />
+    <app-history *seamTabContent="'history'" />
+    <app-notes *seamTabContent="'notes'" />
+  </div>
+</seam-tabs-layout>
+```
+
+```typescript
+import { TheSeamTabContentDirective, TheSeamTabDirective, TheSeamTabsComponent, TheSeamTabsLayoutComponent, TheSeamTabsPanelDirective } from '@theseam/ui-common/tabs'
+```
+
+Each `seamTab` needs a name that is unique among its tabs, and `seamTabContent`
+uses the same name. Note the quotes in `"'details'"`: it is an expression. The
+content must be in a `seamTabsPanel`, in the same layout as the tabs. Give
+`seamTabs` an `aria-label`.
+
+Content is created when its tab becomes active and destroyed when another tab
+does. To keep something, such as a form, hold it in the page's component.
+
+Arrow keys, Home and End move between the tabs, and Enter or Space selects one.
+
+### The active tab
+
+`activeTab` is optional. Without it, or when it matches no tab, the first enabled
+tab is shown.
+
+- If the tab it names is added later, it is shown then, unless another tab was
+  picked first.
+- The tab being shown stays when other tabs are added, or when it is disabled.
+- If the tab being shown is removed, the first enabled tab is shown.
+- `disabled` stops the user from picking a tab. `activeTab` can still show it.
+
+| Member            | Type                            | Description                                     |
+| ----------------- | ------------------------------- | ----------------------------------------------- |
+| `activeTab`       | input, `string`                 | The tab to show.                                |
+| `activeTabChange` | output, `string`                | Emits the name whenever the active tab changes. |
+| `tabChange`       | output, `TheSeamTabChangeEvent` | Emits at the same times, with the cause.        |
+| `currentTab`      | signal, `string` or `undefined` | The tab being shown, from `#tabs="seamTabs"`.   |
+
+The outputs emit whatever the cause, except for the initial tab. The `source` of a
+`tabChange` is one of:
+
+- `user`: the user picked a tab.
+- `page`: `activeTab` changed, or the tab it already named was added.
+- `fallback`: the tab was removed, or `activeTab` was cleared or set to an unknown
+  name, so the first enabled tab is shown.
+
+### Keeping the tab in the URL
+
+Prefer routed tabs. When the content can't be routed yet, use a query param:
+
+```html
+<div seamTabs aria-label="Order" [activeTab]="tabParam()" (tabChange)="onTabChange($event)"></div>
+```
+
+```typescript
+private readonly _router = inject(Router)
+private readonly _route = inject(ActivatedRoute)
+
+readonly tabParam = toSignal(
+  this._route.queryParamMap.pipe(map((params) => params.get('tab'))),
+)
+
+onTabChange(event: TheSeamTabChangeEvent) {
+  if (event.source === 'user') {
+    this._router.navigate([], {
+      relativeTo: this._route,
+      queryParams: { tab: event.name },
+      queryParamsHandling: 'merge',
+    })
+  }
+}
+```
+
+Check the `source`. Going Back to a URL without the param shows the first tab, and
+navigating for that change would add the param again.
+
 ## Inputs
 
-| Input                     | On                                        | Values                   | Default            |
-| ------------------------- | ----------------------------------------- | ------------------------ | ------------------ |
-| `direction`               | `seam-tabs-layout`, `nav[seamRoutedTabs]` | `horizontal`, `vertical` | `horizontal`       |
-| `overflow`                | `nav[seamRoutedTabs]`                     | `scroll`, `wrap`         | `scroll`           |
-| `routerLinkActiveOptions` | `a[seamRoutedTab]`                        | as in Angular            | `{ exact: false }` |
+| Input                     | On                                                      | Values                   | Default            |
+| ------------------------- | ------------------------------------------------------- | ------------------------ | ------------------ |
+| `direction`               | `seam-tabs-layout`, `nav[seamRoutedTabs]`, `[seamTabs]` | `horizontal`, `vertical` | `horizontal`       |
+| `overflow`                | `nav[seamRoutedTabs]`, `[seamTabs]`                     | `scroll`, `wrap`         | `scroll`           |
+| `routerLinkActiveOptions` | `a[seamRoutedTab]`                                      | as in Angular            | `{ exact: false }` |
 
 - An input that isn't set, or is `null`, uses the app's default, then the
   default above.
-- Inside a layout, the layout's `direction` is used and the nav's is ignored.
+- Inside a layout, the layout's `direction` is used and the tabs' is ignored.
 - `overflow` only affects horizontal tabs. `scroll` keeps the active tab in view.
 
 Set defaults for the app:
@@ -89,9 +181,9 @@ content.
 The tabs mirror when an ancestor has `dir="rtl"`. In a vertical layout, they are
 to the right of the panel.
 
-## Which tab is active
+## Which routed tab is active
 
-A tab stays active on child routes of its link.
+A routed tab stays active on child routes of its link.
 
 **Default tab.** Use `redirectTo` in the routes:
 
@@ -235,6 +327,53 @@ Then set the property on that page:
 
 ## Moving from `seam-tabbed`
 
+Use routed tabs where the content can be child routes, and tabs where it can't.
+
+### A page with its content in the template
+
+```html
+<!-- Before -->
+<seam-tabbed direction="horizontal" [activeTabName]="tab" (tabChanged)="onTabChanged($event)">
+  <seam-tabbed-item name="details" label="Details">
+    <app-details *seamTabbedTabContent />
+  </seam-tabbed-item>
+  <seam-tabbed-item name="history">
+    <ng-template seamTabbedTab><i class="icon"></i> History</ng-template>
+    <app-history *seamTabbedTabContent />
+  </seam-tabbed-item>
+</seam-tabbed>
+
+<!-- After -->
+<seam-tabs-layout>
+  <div seamTabs aria-label="Order" [activeTab]="tab" (activeTabChange)="onTabChanged($event)">
+    <button seamTab="details">Details</button>
+    <button seamTab="history"><i class="icon"></i> History</button>
+  </div>
+  <div seamTabsPanel>
+    <app-details *seamTabContent="'details'" />
+    <app-history *seamTabContent="'history'" />
+  </div>
+</seam-tabs-layout>
+```
+
+What is different:
+
+- **First tab.** `seam-tabbed` shows nothing until a tab is clicked or named. These
+  tabs show the first one, so its content is created, and can load data, sooner.
+- **Change events.** `tabChanged` emits the item component, only for clicks, and
+  even when the tab is already active. `activeTabChange` emits the name, for any
+  change. To react only to the user, use `tabChange` and check its `source`.
+- **Unknown names.** An unknown `activeTabName` logs a warning and keeps the current
+  tab. An unknown `activeTab` shows the first tab, without a warning.
+- **Names are required** and must be unique.
+- **Direction.** `seam-tabbed` is vertical by default, and these tabs are
+  horizontal.
+- **Styles.** `::ng-deep` overrides of the `tabbed-*` classes do nothing here. Use
+  the [theme](#theme) variables.
+- **No `hideTabs`.** For content without tabs, use `@if` around the content itself.
+- **Scrolling.** `seam-tabbed` cuts off content that doesn't fit, and the panel
+  scrolls it.
+
 ### A page using `onlyRouteContent`
 
 ```html
@@ -281,5 +420,5 @@ Then set the property on that page:
 
 Then remove the code that kept the two in step: reading the child route for the
 initial tab, and navigating on `tabChanged`. If the routes don't already have a
-[default tab](#which-tab-is-active), add its `redirectTo`, or the page has no
+[default tab](#which-routed-tab-is-active), add its `redirectTo`, or the page has no
 active tab or content when it is opened at its own URL.

@@ -19,6 +19,10 @@ import { TheSeamTabbedItemComponent } from './tabbed-item/tabbed-item.component'
 import { TheSeamTabbedContentComponent } from './tabbed-content/tabbed-content.component'
 import { TheSeamTabbedService, TheSeamTabsDirection } from './tabbed.service'
 
+/**
+ * @deprecated Use routed tabs (`nav[seamRoutedTabs]`) or tabs (`[seamTabs]`) from
+ * `@theseam/ui-common/tabs` instead.
+ */
 @Component({
   selector: 'seam-tabbed',
   templateUrl: './tabbed.component.html',
