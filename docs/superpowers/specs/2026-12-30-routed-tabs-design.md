@@ -304,10 +304,9 @@ Recorded so step 1 leaves room for them. Each gets its own design.
 roles, arrow keys and the first tab as default. Content is destroyed on leaving
 a tab by default. `keepAlive` is opt-in per tab: created on first view, then
 kept, detached from the DOM and change detection while inactive, with a signal
-saying whether it is active. FarmerStock's bulk loads page, which hides panels
-to protect an unsaved form, is the known case. `router-outlet` pages are not
-kept alive, because `RouteReuseStrategy` is app-wide and its stored pages need
-manual cleanup.
+saying whether it is active. The known case is a page that hides its panels to
+protect an unsaved form. `router-outlet` pages are not kept alive, because
+`RouteReuseStrategy` is app-wide and its stored pages need manual cleanup.
 
 **Datatable state restore.** An in-memory store provided by the page that owns
 the tabs, keyed by URL plus `preferencesKey`. It lasts across tab switches and
